@@ -62,7 +62,7 @@ export function useSettingsForm<K extends SettingKey>(keys: readonly K[]) {
 
   useEffect(() => setDraft(base), [base]);
 
-  const value = <T extends K>(k: T) => draft[k] as AppSettings[T];
+  const value = <T extends K>(k: T) => (k in draft ? draft[k] : base[k]) as AppSettings[T];
   const set = <T extends K>(k: T, v: AppSettings[T]) => setDraft((d) => ({ ...d, [k]: v }));
   const secret = (k: K) => (saved && isMasked(saved[k]) ? (saved[k] as MaskedSecret) : { __secret: true as const, isSet: false, hint: '' });
 

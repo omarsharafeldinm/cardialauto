@@ -17,7 +17,7 @@ export interface ScheduleRules {
 }
 
 export function hm(value: string): number {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value ?? '').trim());
   if (!m) return 0;
   return Math.min(23, Number(m[1])) * 60 + Math.min(59, Number(m[2]));
 }
