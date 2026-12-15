@@ -54,6 +54,13 @@ export interface OtoPickupLocation {
   [k: string]: unknown;
 }
 
+/** Remove whitespace, quotes and invisible characters a copy-paste may add around or inside a token. */
+export function cleanToken(raw: string | undefined): string {
+  return String(raw ?? '')
+    .replace(/^\s*(bearer\s+)?/i, '')
+    .replace(/[\s\u200B-\u200F\u202A-\u202E\u2060\uFEFF"'`]/g, '');
+}
+
 export class OtoClient {
   private accessToken: string | null = null;
   private tokenExpiresAt = 0;
@@ -63,6 +70,9 @@ export class OtoClient {
 
   constructor(private cfg: OtoConfig) {
     if (!cfg.baseUrl) throw new OtoError('OTO base URL is not configured', 0, 'CONFIG');
+    // Tokens never contain whitespace; copying from a phone or e-mail often adds spaces,
+    // line breaks, quotes or invisible characters, which OTO then rejects.
+    this.cfg = { ...cfg, baseUrl: cfg.baseUrl.trim(), refreshToken: cleanToken(cfg.refreshToken) };
   }
 
   private url(path: string, query?: Record<string, unknown>): string {
@@ -107,6 +117,14 @@ export class OtoClient {
       });
       this.requestCount++;
       if (status >= 400 || !body?.access_token) {
+        if (body?.otoErrorCode === 'OTO1083' || body?.error?.message === 'INVALID_REFRESH_TOKEN') {
+          throw new OtoError(
+            `OTO does not accept this refresh token (INVALID_REFRESH_TOKEN). Copy the Refresh Token again from OTO → Settings → API Integrations (not the API key). If it was regenerated, the old one stops working. Received ${this.cfg.refreshToken.length} characters starting "${this.cfg.refreshToken.slice(0, 6)}…".`,
+            status || 400,
+            'OTO1083',
+            body,
+          );
+        }
         throw new OtoError(
           `OTO rejected the refresh token (${status}${body?.otoErrorMessage ? `: ${body.otoErrorMessage}` : body?.message ? `: ${body.message}` : ''})`,
           status || 401,

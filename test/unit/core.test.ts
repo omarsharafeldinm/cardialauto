@@ -70,3 +70,11 @@ describe('history location parsing', () => {
     expect(r.resolve('Somewhere')).toBe('name:somewhere');
   });
 });
+
+import { cleanToken } from '../../src/server/oto/client';
+describe('OTO token cleaning', () => {
+  it('removes spaces, line breaks, quotes and invisible characters from a pasted token', () => {
+    expect(cleanToken(' "AMf-vB\n xyz​123" ')).toBe('AMf-vBxyz123');
+    expect(cleanToken('Bearer AMf-vB')).toBe('AMf-vB');
+  });
+});
