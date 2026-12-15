@@ -112,7 +112,7 @@ test('schedule: hourly with a hold time and summary last', async () => {
 test('report designer previews every template', async () => {
   await page.goto('/designer');
   await expect(page.getByTestId('preview-img')).toBeVisible({ timeout: 30_000 });
-  for (const id of ['cardial', 'modern', 'classic']) {
+  for (const id of ['modern', 'classic', 'cardial']) {
     await page.getByTestId(`template-${id}`).click();
     await expect(page.getByTestId(`template-${id}`)).toHaveAttribute('aria-checked', 'true');
   }

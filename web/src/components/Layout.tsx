@@ -60,10 +60,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const navigate = useNavigate();
 
   async function logout() {
-    await api.post('/auth/logout');
+    await api.post('/auth/logout').catch(() => undefined);
     qc.clear();
-    navigate('/login');
-    qc.invalidateQueries({ queryKey: ['auth'] });
+    // Full reload so no cached data from this session survives sign-out.
+    window.location.assign('/');
   }
 
   return (

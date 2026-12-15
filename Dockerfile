@@ -1,6 +1,8 @@
 # Cardial SCM Automation — app only (GOWA runs as its own Coolify resource)
 # The Playwright base image ships Node + Chromium (used to render report PNGs).
 FROM mcr.microsoft.com/playwright:v1.63.0-noble AS build
+# Compilers for native modules (better-sqlite3) when no prebuilt binary matches this Node version.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
