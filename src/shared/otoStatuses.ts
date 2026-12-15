@@ -1,0 +1,71 @@
+/**
+ * Order statuses published in OTO's official API documentation ("List Of Statuses"),
+ * https://apis.tryoto.com — grouped by the lifecycle stage OTO assigns them.
+ */
+export interface OtoStatusInfo {
+  code: string;
+  stage: string;
+  description: string;
+}
+
+export const OTO_STATUSES: OtoStatusInfo[] = [
+  { code: 'new', stage: 'Order Management', description: 'New order' },
+  { code: 'missingData', stage: 'Order Management', description: 'Missing required information for shipment creation' },
+  { code: 'paymentConfirmed', stage: 'Order Management', description: 'Payment is confirmed for the order' },
+  { code: 'waitingAddressConfirmation', stage: 'Order Management', description: 'Waiting for address confirmation by customer' },
+  { code: 'waitingAssignment', stage: 'Order Management', description: 'Waiting assignment' },
+  { code: 'addressConfirmed', stage: 'Order Management', description: 'Customer confirmed the order address' },
+  { code: 'addressVerified', stage: 'Order Management', description: 'Customer verified the order address' },
+  { code: 'needConfirmation', stage: 'Order Management', description: 'Order waits for confirmation' },
+  { code: 'waitingApproval', stage: 'Order Management', description: 'Order waits approval' },
+  { code: 'smsSentToReceiver', stage: 'Order Management', description: 'SMS sent to receiver for confirmation' },
+  { code: 'paymentTypeConfirmed', stage: 'Order Management', description: 'Payment type and amounts are confirmed' },
+  { code: 'codOrderConfirmed', stage: 'Order Management', description: 'COD order is confirmed by end customer' },
+  { code: 'orderConfirmed', stage: 'Order Management', description: 'Order is confirmed' },
+  { code: 'pickupFromStore', stage: 'Order Management', description: 'Order will be collected by end customer' },
+  { code: 'interDepotTransfer', stage: 'Order Management', description: 'Shipping to another warehouse first' },
+  { code: 'canceled', stage: 'Order Management', description: 'Order is canceled' },
+  { code: 'deleted', stage: 'Order Management', description: 'Order is deleted' },
+  { code: 'readyForCollection', stage: 'Warehouse Management', description: 'Ready to be collected by end customer' },
+  { code: 'branchAssigned', stage: 'Warehouse Management', description: 'Order is assigned to branch' },
+  { code: 'assignedToWarehouse', stage: 'Warehouse Management', description: 'Order is assigned to warehouse' },
+  { code: 'shipmentOnHoldWarehouse', stage: 'Warehouse Management', description: 'Shipment is on hold by warehouse' },
+  { code: 'shipmentOnHoldToCancel', stage: 'Warehouse Management', description: 'Shipment is on hold to cancel' },
+  { code: 'notAvailableBR', stage: 'Warehouse Management', description: 'Order is not available in the assigned branch' },
+  { code: 'notAvailableWH', stage: 'Warehouse Management', description: 'Order is not available in the assigned warehouse' },
+  { code: 'picked', stage: 'Warehouse Management', description: 'Order items picked by picker' },
+  { code: 'packed', stage: 'Warehouse Management', description: 'Order items packed by packer' },
+  { code: 'searchingDriver', stage: 'Creation', description: 'Shipment created, waiting for a driver' },
+  { code: 'shipmentCreated', stage: 'Creation', description: 'Shipment accepted, driver assigned' },
+  { code: 'goingToPickup', stage: 'Creation', description: 'Driver is going to pickup location' },
+  { code: 'arrivedPickup', stage: 'Creation', description: 'Driver arrived to pickup location' },
+  { code: 'pickupAttemted', stage: 'Creation', description: 'Pickup attempt was unsuccessful' },
+  { code: 'pickedUp', stage: 'Pickup', description: 'Shipment is picked up' },
+  { code: 'arrivedDestinationTerminal', stage: 'Transit', description: 'Arrived to final destination hub' },
+  { code: 'arrivedTerminal', stage: 'Transit', description: "Arrived to delivery company's facility" },
+  { code: 'departedTerminal', stage: 'Transit', description: "Left the delivery company's facility" },
+  { code: 'inTransit', stage: 'Transit', description: 'On the way to destination' },
+  { code: 'arrivedOriginTerminal', stage: 'Transit', description: 'Arrived to origin hub' },
+  { code: 'outForDelivery', stage: 'Transit', description: 'Driver is on the way to the customer' },
+  { code: 'arrivedDestination', stage: 'Transit', description: 'Shipment arrived to destination' },
+  { code: 'shipmentInProgress', stage: 'Transit', description: 'Shipment is under process' },
+  { code: 'undeliveredAttempt', stage: 'Transit', description: 'Delivery attempt was not successful' },
+  { code: 'shipmentOnHold', stage: 'Transit', description: 'Shipment on hold by delivery company' },
+  { code: 'heldForPickup', stage: 'Transit', description: 'Waiting for recipient pickup at courier location' },
+  { code: 'delivered', stage: 'Delivery', description: 'Delivered to end customer' },
+  { code: 'returned', stage: 'Returned', description: 'Returned back to origin' },
+  { code: 'returnProcessing', stage: 'Failed', description: 'Shipment is under return process' },
+  { code: 'returnShipmentProcessing', stage: 'Reverse Creation', description: 'Reverse shipment created' },
+  { code: 'newReturn', stage: 'Reverse Creation', description: 'New return' },
+  { code: 'reverseShipmentCreated', stage: 'Reverse Creation', description: 'Reverse shipment is created' },
+  { code: 'reverseShipmentCanceled', stage: 'Return Management', description: 'Reverse shipment is canceled' },
+  { code: 'reversePickedUp', stage: 'Reverse Pickup', description: 'Reverse shipment picked up' },
+  { code: 'reverseReturned', stage: 'Reverse Delivery', description: 'Reverse shipment returned' },
+  { code: 'confirmedReturn', stage: 'Return Management', description: 'Returned items confirmed by warehouse/branch' },
+  { code: 'shipmentCanceled', stage: 'Return Management', description: 'Shipment is canceled' },
+  { code: 'lostOrDamaged', stage: 'Return Management', description: 'Shipment is lost or damaged' },
+  { code: 'destroyed', stage: 'Return Management', description: 'Package was damaged beyond delivery' },
+  { code: 'informationUpdate', stage: 'Information Update', description: 'Additional information is required' },
+];
+
+export const OTO_STATUS_CODES = OTO_STATUSES.map((s) => s.code);

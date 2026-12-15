@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [],
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "jsx": "react-jsx", "types": ["node"] },
+  "include": ["src/**/*.ts", "test/**/*.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+}
