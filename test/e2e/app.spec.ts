@@ -125,7 +125,7 @@ test('report designer previews every template', async () => {
 test('send a report now from the dashboard and inspect it', async () => {
   await page.goto('/');
   await page.getByTestId('send-now').click();
-  await expect(page.getByText(/Report \d\d:\d\d sent/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Report \d\d:\d\d sent/).first()).toBeVisible({ timeout: 60_000 });
   await shot(page, '08-dashboard');
   await page.goto('/reports');
   await page.locator('[data-testid^="open-run-"]').first().click();
