@@ -78,3 +78,19 @@ describe('OTO token cleaning', () => {
     expect(cleanToken('Bearer AMf-vB')).toBe('AMf-vB');
   });
 });
+
+import crypto from 'node:crypto';
+describe('OTO webhook signature formats', () => {
+  const p = { orderId: 'A1', status: 'branchAssigned', timestamp: 1765800000000 };
+  const data = 'A1:branchAssigned:1765800000000';
+  it('accepts hex and base64 HMAC', () => {
+    const hex = crypto.createHmac('sha256', 'k').update(data).digest('hex');
+    expect(verifyOtoWebhook({ ...p, signature: hex }, {}, { secret: 'k', authKey: '' }).ok).toBe(true);
+  });
+  it('accepts an unknown signature format only when the authorization key matched', () => {
+    const r = verifyOtoWebhook({ ...p, signature: 'something-else' }, { authorization: 'auth' }, { secret: 'k', authKey: 'auth' });
+    expect(r.ok).toBe(true);
+    expect(r.warning).toBeTruthy();
+    expect(verifyOtoWebhook({ ...p, signature: 'something-else' }, {}, { secret: 'k', authKey: '' }).ok).toBe(false);
+  });
+});

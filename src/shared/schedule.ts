@@ -46,7 +46,9 @@ export function daySlots(rules: ScheduleRules): { minute: number; state: SlotSta
   const offset = ((Math.round(rules.minuteOffset || 0) % interval) + interval) % interval;
   const out: { minute: number; state: SlotState }[] = [];
   for (let m = offset; m < 24 * 60; m += interval) {
-    const state: SlotState = m < from || m > to ? 'outside' : inHold(m, rules.holds) ? 'hold' : 'send';
+    // A window ending at or before it starts runs past midnight (e.g. 08:00 → 00:00 or 18:00 → 02:00).
+    const inWindow = from <= to ? m >= from && m <= to : m >= from || m <= to;
+    const state: SlotState = !inWindow ? 'outside' : inHold(m, rules.holds) ? 'hold' : 'send';
     out.push({ minute: m, state });
   }
   return out;

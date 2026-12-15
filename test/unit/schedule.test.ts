@@ -47,3 +47,17 @@ describe('schedule', () => {
     expect(recentSlots(now, base, 90).map((d) => d.toFormat('HH:mm'))).toEqual(['12:00', '11:00']);
   });
 });
+
+describe('windows past midnight', () => {
+  it('08:00 → 00:00 sends every hour from 08:00 through midnight', () => {
+    const r = { ...base, activeFrom: '08:00', activeTo: '00:00' };
+    const times = hhmm(sendMinutes(r));
+    expect(times).toContain('19:00');
+    expect(times).toContain('00:00');
+    expect(times).not.toContain('03:00');
+    expect(times).toHaveLength(17);
+  });
+  it('18:00 → 02:00 wraps', () => {
+    expect(hhmm(sendMinutes({ ...base, activeFrom: '18:00', activeTo: '02:00' }))).toEqual(['00:00', '01:00', '02:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00']);
+  });
+});

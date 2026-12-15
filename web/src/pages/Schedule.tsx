@@ -86,7 +86,7 @@ export function SchedulePage() {
               <Field label={t('First report', 'أول تقرير')}>
                 <Input type="time" value={form.value('schedule.activeFrom')} onChange={(e) => form.set('schedule.activeFrom', e.target.value)} data-testid="active-from" />
               </Field>
-              <Field label={t('Last report', 'آخر تقرير')}>
+              <Field label={t('Last report', 'آخر تقرير')} hint={t('Can be after midnight, e.g. 00:00', 'يمكن أن يكون بعد منتصف الليل، مثل 00:00')}>
                 <Input type="time" value={form.value('schedule.activeTo')} onChange={(e) => form.set('schedule.activeTo', e.target.value)} data-testid="active-to" />
               </Field>
             </div>
@@ -131,6 +131,11 @@ export function SchedulePage() {
             )}
           </Card>
 
+          {form.value('schedule.enabled') && (sends.length === 0 || days.length === 0) && (
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {t('With these settings no report will ever be sent. Check the first/last report times, the days and the hold times.', 'بهذه الإعدادات لن يُرسل أي تقرير. راجع وقت أول وآخر تقرير والأيام وأوقات الإيقاف.')}
+            </div>
+          )}
           <Card title={t('Today’s timeline', 'الجدول اليومي')} description={t(`${sends.length} reports per active day`, `${sends.length} تقرير في كل يوم نشط`)}>
             <Timeline slots={slots} holds={holds} />
             <div className="mt-4 flex flex-wrap gap-1.5" data-testid="send-times">
