@@ -1,0 +1,167 @@
+import { useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import {
+  Activity, Building2, CalendarClock, FileImage, Globe, KeyRound, LayoutDashboard, LogOut, Map, Menu, MessageCircle, Palette, Settings, ShieldCheck, Users, UserSquare2, X,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { useMe } from '../lib/hooks';
+
+interface NavItem {
+  to: string;
+  icon: ReactNode;
+  en: string;
+  ar: string;
+  admin?: boolean;
+}
+
+const NAV: { en: string; ar: string; items: NavItem[] }[] = [
+  {
+    en: 'Overview',
+    ar: 'نظرة عامة',
+    items: [
+      { to: '/', icon: <LayoutDashboard />, en: 'Dashboard', ar: 'لوحة التحكم' },
+      { to: '/reports', icon: <FileImage />, en: 'Reports', ar: 'التقارير' },
+      { to: '/designer', icon: <Palette />, en: 'Report designer', ar: 'تصميم التقرير' },
+    ],
+  },
+  {
+    en: 'Data',
+    ar: 'البيانات',
+    items: [
+      { to: '/branches', icon: <Building2 />, en: 'Branches', ar: 'الفروع' },
+      { to: '/supervisors', icon: <UserSquare2 />, en: 'Supervisors', ar: 'المشرفون' },
+      { to: '/regions', icon: <Map />, en: 'Regions', ar: 'الأقاليم' },
+      { to: '/recipients', icon: <MessageCircle />, en: 'Recipients', ar: 'المستلمون' },
+    ],
+  },
+  {
+    en: 'System',
+    ar: 'النظام',
+    items: [
+      { to: '/schedule', icon: <CalendarClock />, en: 'Schedule & sequence', ar: 'الجدولة والتسلسل', admin: true },
+      { to: '/settings', icon: <Settings />, en: 'Settings', ar: 'الإعدادات', admin: true },
+      { to: '/users', icon: <Users />, en: 'Users', ar: 'المستخدمون', admin: true },
+      { to: '/activity', icon: <Activity />, en: 'Activity log', ar: 'سجل النشاط' },
+    ],
+  },
+];
+
+export function Logo({ variant = 'white', className }: { variant?: 'white' | 'navy' | 'gold'; className?: string }) {
+  return <img src={`/brand/logo-${variant}.png`} alt="Cardial" className={className} draggable={false} />;
+}
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { t, lang, setLang } = useI18n();
+  const me = useMe();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+
+  async function logout() {
+    await api.post('/auth/logout');
+    qc.clear();
+    navigate('/login');
+    qc.invalidateQueries({ queryKey: ['auth'] });
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-navy-900 text-navy-100">
+      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
+        <Logo className="h-9 w-auto" />
+        <div className="border-s border-white/15 ps-3 leading-tight">
+          <div className="text-[11px] font-semibold tracking-[0.18em] text-gold-400 uppercase">SCM</div>
+          <div className="text-[11px] text-navy-300">Automation</div>
+        </div>
+      </div>
+      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-2">
+        {NAV.map((group) => {
+          const items = group.items.filter((i) => !i.admin || me.role === 'admin');
+          if (!items.length) return null;
+          return (
+            <div key={group.en}>
+              <div className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-navy-400 uppercase">{t(group.en, group.ar)}</div>
+              <ul className="space-y-0.5">
+                {items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/'}
+                      onClick={onNavigate}
+                      className={({ isActive }) =>
+                        clsx(
+                          'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition [&>svg]:size-[18px]',
+                          isActive ? 'bg-white/10 text-white shadow-inner [&>svg]:text-gold-400' : 'text-navy-200 hover:bg-white/5 hover:text-white [&>svg]:text-navy-400',
+                        )
+                      }
+                    >
+                      {item.icon}
+                      {t(item.en, item.ar)}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+      <div className="space-y-1 border-t border-white/10 p-3">
+        <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-navy-200 hover:bg-white/5 hover:text-white" data-testid="lang-toggle">
+          <Globe className="size-[18px] text-navy-400" />
+          {lang === 'ar' ? 'English' : 'العربية'}
+        </button>
+        <NavLink to="/account" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-white/5">
+          <div className="flex size-8 items-center justify-center rounded-full bg-gold-500 text-sm font-bold text-white">{(me.displayName || me.username).slice(0, 1).toUpperCase()}</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-white">{me.displayName || me.username}</div>
+            <div className="flex items-center gap-1 text-[11px] text-navy-300">
+              {me.role === 'admin' ? <ShieldCheck className="size-3 text-gold-400" /> : <KeyRound className="size-3" />}
+              {me.role === 'admin' ? t('Administrator', 'مدير النظام') : t('User', 'مستخدم')}
+            </div>
+          </div>
+        </NavLink>
+        <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-navy-200 hover:bg-white/5 hover:text-white" data-testid="logout">
+          <LogOut className="size-[18px] text-navy-400 rtl:-scale-x-100" />
+          {t('Sign out', 'تسجيل الخروج')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Layout() {
+  const [open, setOpen] = useState(false);
+  const { t } = useI18n();
+  return (
+    <div className="flex h-full">
+      <aside className="hidden w-64 shrink-0 lg:block">
+        <div className="fixed inset-y-0 w-64">
+          <Sidebar />
+        </div>
+      </aside>
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-navy-950/60" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 start-0 w-72">
+            <Sidebar onNavigate={() => setOpen(false)} />
+          </div>
+          <button type="button" aria-label={t('Close menu', 'إغلاق القائمة')} onClick={() => setOpen(false)} className="absolute top-4 end-4 rounded-full bg-white/10 p-2 text-white">
+            <X className="size-5" />
+          </button>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+          <button type="button" aria-label={t('Open menu', 'فتح القائمة')} onClick={() => setOpen(true)} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100">
+            <Menu className="size-5" />
+          </button>
+          <Logo variant="navy" className="h-7 w-auto" />
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

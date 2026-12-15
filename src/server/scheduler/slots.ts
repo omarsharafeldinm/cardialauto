@@ -1,26 +1,7 @@
 import { DateTime } from 'luxon';
-import { hmToMinutes } from '../lib/time.js';
+import { inHold, sendMinutes, type ScheduleRules } from '../../shared/schedule.js';
 
-export interface ScheduleRules {
-  enabled: boolean;
-  intervalMinutes: number;
-  minuteOffset: number;
-  activeFrom: string;
-  activeTo: string;
-  days: number[]; // 0 = Sunday … 6 = Saturday
-  /** Hold periods: no report in [from, to). Overnight ranges (22:00 → 02:00) are allowed. */
-  holds?: { from: string; to: string }[];
-}
-
-/** Is a minute-of-day inside any hold period? */
-export function inHold(minuteOfDay: number, holds: { from: string; to: string }[] = []): boolean {
-  return holds.some((h) => {
-    const from = hmToMinutes(h.from);
-    const to = hmToMinutes(h.to);
-    if (from === to) return false;
-    return from < to ? minuteOfDay >= from && minuteOfDay < to : minuteOfDay >= from || minuteOfDay < to;
-  });
-}
+export { inHold, type ScheduleRules };
 
 /** Luxon weekday (1=Mon…7=Sun) → 0=Sun…6=Sat. */
 const dow = (d: DateTime) => d.weekday % 7;
@@ -28,16 +9,8 @@ const dow = (d: DateTime) => d.weekday % 7;
 /** All report slots of a calendar day, in the given zone. */
 export function slotsForDay(day: DateTime, rules: ScheduleRules): DateTime[] {
   if (!rules.days.includes(dow(day))) return [];
-  const interval = Math.max(5, Math.round(rules.intervalMinutes));
-  const from = hmToMinutes(rules.activeFrom);
-  const to = hmToMinutes(rules.activeTo);
-  const offset = ((Math.round(rules.minuteOffset) % interval) + interval) % interval;
-  const out: DateTime[] = [];
   const start = day.startOf('day');
-  for (let m = offset; m < 24 * 60; m += interval) {
-    if (m >= from && m <= to && !inHold(m, rules.holds)) out.push(start.plus({ minutes: m }));
-  }
-  return out;
+  return sendMinutes(rules).map((m) => start.plus({ minutes: m }));
 }
 
 /** Is `now` (truncated to the minute) exactly a report slot? */
@@ -51,8 +24,7 @@ export function isSlot(now: DateTime, rules: ScheduleRules): boolean {
 export function nextSlot(now: DateTime, rules: ScheduleRules): DateTime | null {
   if (!rules.enabled) return null;
   for (let i = 0; i < 8; i++) {
-    const day = now.plus({ days: i });
-    const s = slotsForDay(day, rules).find((x) => x > now);
+    const s = slotsForDay(now.plus({ days: i }), rules).find((x) => x > now);
     if (s) return s;
   }
   return null;
@@ -62,8 +34,7 @@ export function nextSlot(now: DateTime, rules: ScheduleRules): DateTime | null {
 export function recentSlots(now: DateTime, rules: ScheduleRules, windowMinutes: number): DateTime[] {
   if (!rules.enabled) return [];
   const since = now.minus({ minutes: windowMinutes });
-  const days = [now.minus({ days: 1 }), now];
-  return days
+  return [now.minus({ days: 1 }), now]
     .flatMap((d) => slotsForDay(d, rules))
     .filter((s) => s > since && s <= now)
     .sort((a, b) => b.toMillis() - a.toMillis());

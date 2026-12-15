@@ -77,12 +77,6 @@ export interface ReportData {
   source: 'live' | 'sample';
 }
 
-export interface ReportImage {
-  key: string;
-  title: string;
-  png: Buffer;
-}
-
 export interface ReportRun {
   id: number;
   slot: string;

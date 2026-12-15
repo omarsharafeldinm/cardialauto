@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-navy-50: #f3f4f8;
+  --color-navy-100: #e4e6ef;
+  --color-navy-200: #c6cadc;
+  --color-navy-300: #9aa1bf;
+  --color-navy-400: #6b7398;
+  --color-navy-500: #4a5277;
+  --color-navy-600: #363d5e;
+  --color-navy-700: #2a3050;
+  --color-navy-800: #222743;
+  --color-navy-900: #1d213b;
+  --color-navy-950: #12152a;
+  --color-gold-50: #fbf7ef;
+  --color-gold-100: #f4ead6;
+  --color-gold-200: #e8d4ad;
+  --color-gold-300: #d9ba80;
+  --color-gold-400: #c9a566;
+  --color-gold-500: #b99755;
+  --color-gold-600: #9c7c40;
+  --color-gold-700: #7d6234;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold-500;
+  }
+  input[type='time'],
+  input[type='number'],
+  .ltr {
+    direction: ltr;
+  }
+  [dir='rtl'] .ltr {
+    text-align: right;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)];
+  }
+  .input {
+    @apply block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-xs transition placeholder:text-slate-400 focus:border-gold-500 focus:ring-4 focus:ring-gold-500/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+  .hint {
+    @apply mt-1 text-xs text-slate-500;
+  }
+  .th {
+    @apply bg-slate-50 px-4 py-2.5 text-start text-xs font-semibold tracking-wide text-slate-500 uppercase;
+  }
+  .td {
+    @apply border-t border-slate-100 px-4 py-2.5 text-sm;
+  }
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+}

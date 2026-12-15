@@ -41,9 +41,10 @@ export async function reportRoutes(api: FastifyInstance, { ctx, reports }: Servi
 
   /** Live preview for the designer: render any template/overrides without saving or sending. */
   api.post('/reports/preview', opts, async (req) => {
-    const b = (req.body ?? {}) as { source?: 'live' | 'sample'; slot?: string; keys?: string[]; overrides?: Partial<TemplateOptions> };
-    const data = reports.buildData(parseSlot(b.slot), b.source === 'live' ? 'live' : 'sample');
-    const all = reports.imageKeys(data);
+    const b = (req.body ?? {}) as { source?: 'live' | 'sample'; slot?: string; keys?: string[]; overrides?: Partial<TemplateOptions>; hideZeroRows?: boolean };
+    const data = reports.buildData(parseSlot(b.slot), b.source === 'live' ? 'live' : 'sample', { hideZeroRows: typeof b.hideZeroRows === 'boolean' ? b.hideZeroRows : undefined });
+    // Every image can be previewed, whatever the saved send sequence.
+    const all = ['summary', ...data.regions.map((r) => `region:${r.id}`)];
     const keys = Array.isArray(b.keys) && b.keys.length ? b.keys.filter((k) => all.includes(k)) : all;
     const images = await reports.renderImages(data, reports.templateOptions(b.overrides ?? {}), keys);
     return { data, images: images.map((i) => ({ key: i.key, title: i.title, dataUrl: `data:image/png;base64,${i.png.toString('base64')}` })) };

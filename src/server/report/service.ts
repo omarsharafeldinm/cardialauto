@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DateTime } from 'luxon';
 import type { AppContext } from '../context.js';
-import type { Delivery, ReportData, ReportImage, ReportRun, Totals } from '../../shared/types.js';
+import type { Delivery, ReportData, ReportRun, Totals } from '../../shared/types.js';
+
+export interface ReportImage {
+  key: string;
+  title: string;
+  png: Buffer;
+}
 import { buildReport, computeBranchCounts, computeWindows, type EngineBranch, type MetricRules } from './engine.js';
 import { renderRegionHtml, renderSummaryHtml, type TemplateOptions } from './templates.js';
 import { SAMPLE_COUNTS } from '../db/seedData.js';
@@ -65,7 +71,7 @@ export class ReportService {
   }
 
   /** Compute the report data for a slot from the stored OTO event log (or the sample dataset). */
-  buildData(slot: DateTime, source: 'live' | 'sample' = 'live'): ReportData {
+  buildData(slot: DateTime, source: 'live' | 'sample' = 'live', opts: { hideZeroRows?: boolean } = {}): ReportData {
     const rules = this.rules();
     const windows = computeWindows(slot, rules);
     const { branches, regions } = this.engineMasters();
@@ -85,7 +91,7 @@ export class ReportService {
       regions,
       windows,
       timezone: this.s['general.timezone'],
-      hideZeroRows: this.s['report.hideZeroRows'],
+      hideZeroRows: opts.hideZeroRows ?? this.s['report.hideZeroRows'],
       knownOtoBranchCodes: knownOto,
       source,
     });
