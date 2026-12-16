@@ -8,6 +8,7 @@ import {
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useMe } from '../lib/hooks';
+import { canSee } from '@shared/screens';
 
 interface NavItem {
   to: string;
@@ -15,6 +16,8 @@ interface NavItem {
   en: string;
   ar: string;
   admin?: boolean;
+  /** Screen id for per-user access (see shared/screens). */
+  screen?: string;
 }
 
 const NAV: { en: string; ar: string; items: NavItem[] }[] = [
@@ -22,21 +25,21 @@ const NAV: { en: string; ar: string; items: NavItem[] }[] = [
     en: 'Overview',
     ar: 'نظرة عامة',
     items: [
-      { to: '/', icon: <LayoutDashboard />, en: 'Dashboard', ar: 'لوحة التحكم' },
-      { to: '/reports', icon: <FileImage />, en: 'Reports', ar: 'التقارير' },
-      { to: '/designer', icon: <Palette />, en: 'Report designer', ar: 'تصميم التقرير' },
-      { to: '/delivery-reports', icon: <FileSpreadsheet />, en: 'Delivery reports', ar: 'تقارير شركات الشحن' },
+      { to: '/', screen: 'dashboard', icon: <LayoutDashboard />, en: 'Dashboard', ar: 'لوحة التحكم' },
+      { to: '/reports', screen: 'reports', icon: <FileImage />, en: 'Reports', ar: 'التقارير' },
+      { to: '/designer', screen: 'designer', icon: <Palette />, en: 'Report designer', ar: 'تصميم التقرير' },
+      { to: '/delivery-reports', screen: 'deliveryReports', icon: <FileSpreadsheet />, en: 'Delivery reports', ar: 'تقارير شركات الشحن' },
     ],
   },
   {
     en: 'Data',
     ar: 'البيانات',
     items: [
-      { to: '/branches', icon: <Building2 />, en: 'Branches', ar: 'الفروع' },
-      { to: '/supervisors', icon: <UserSquare2 />, en: 'Supervisors', ar: 'المشرفون' },
-      { to: '/regions', icon: <Map />, en: 'Regions', ar: 'الأقاليم' },
-      { to: '/carriers', icon: <Truck />, en: 'Delivery companies', ar: 'شركات الشحن' },
-      { to: '/recipients', icon: <MessageCircle />, en: 'Recipients', ar: 'المستلمون' },
+      { to: '/branches', screen: 'branches', icon: <Building2 />, en: 'Branches', ar: 'الفروع' },
+      { to: '/supervisors', screen: 'supervisors', icon: <UserSquare2 />, en: 'Supervisors', ar: 'المشرفون' },
+      { to: '/regions', screen: 'regions', icon: <Map />, en: 'Regions', ar: 'الأقاليم' },
+      { to: '/carriers', screen: 'carriers', icon: <Truck />, en: 'Delivery companies', ar: 'شركات الشحن' },
+      { to: '/recipients', screen: 'recipients', icon: <MessageCircle />, en: 'Recipients', ar: 'المستلمون' },
     ],
   },
   {
@@ -46,7 +49,7 @@ const NAV: { en: string; ar: string; items: NavItem[] }[] = [
       { to: '/schedule', icon: <CalendarClock />, en: 'Schedule & sequence', ar: 'الجدولة والتسلسل', admin: true },
       { to: '/settings', icon: <Settings />, en: 'Settings', ar: 'الإعدادات', admin: true },
       { to: '/users', icon: <Users />, en: 'Users', ar: 'المستخدمون', admin: true },
-      { to: '/activity', icon: <Activity />, en: 'Activity log', ar: 'سجل النشاط' },
+      { to: '/activity', screen: 'activity', icon: <Activity />, en: 'Activity log', ar: 'سجل النشاط' },
     ],
   },
 ];
@@ -79,7 +82,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-2">
         {NAV.map((group) => {
-          const items = group.items.filter((i) => !i.admin || me.role === 'admin');
+          const items = group.items.filter((i) => (!i.admin || me.role === 'admin') && (!i.screen || canSee(me, i.screen)));
           if (!items.length) return null;
           return (
             <div key={group.en}>

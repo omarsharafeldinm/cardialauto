@@ -1,3 +1,4 @@
+import { apiAllowed } from '../shared/screens.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -50,8 +51,12 @@ export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promi
   await app.register(cookie);
 
   app.decorateRequest('user', null);
-  app.addHook('onRequest', async (req) => {
+  app.addHook('onRequest', async (req, reply) => {
     req.user = ctx.users.userForToken(req.cookies[SESSION_COOKIE]);
+    // Screens the administrator has not given this user are closed on the server too.
+    if (req.user && req.url.startsWith('/api/') && !apiAllowed(req.user, req.method, req.url)) {
+      return reply.status(403).send({ error: 'You do not have access to this screen' });
+    }
   });
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {

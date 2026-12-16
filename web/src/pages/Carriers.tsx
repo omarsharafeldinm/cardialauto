@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CloudDownload, GitMerge, Mail, Pencil, Plus, Timer, Trash2, Truck } from 'lucide-react';
-import type { DeliveryCompany } from '@shared/carrier';
+import { CloudDownload, DatabaseZap, GitMerge, RefreshCw, Zap, Mail, Pencil, Plus, Timer, Trash2, Truck } from 'lucide-react';
+import type { DeliveryCompany, ExtractCompanyCount } from '@shared/carrier';
 import type { TestResult } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -15,12 +15,14 @@ export interface CarrierStatus {
   awaiting: number;
   companies: number;
   lastExtractAt: number | null;
-  lastExtract: { orders: number; events: number; durationMs: number; days: number } | null;
+  lastExtract: { orders: number; events: number; durationMs: number; days: number; skipped?: number; openOrders?: number; historyRequests?: number; perCompany?: ExtractCompanyCount[] } | null;
   extractError: string | null;
   extracting: boolean;
   running: boolean;
   progress: string;
   nextRunAt: string | null;
+  nextFullAt?: string | null;
+  lastFullAt?: number | null;
   brevoReady: boolean;
 }
 
@@ -32,15 +34,17 @@ export function ExtractBar() {
   const { t, fmtDateTime } = useI18n();
   const qc = useQueryClient();
   const { data: st } = useCarrierStatus();
-  const extract = useTest((days: number | undefined) => api.post<TestResult>('/carriers/extract', { days }));
-  const [days, setDays] = useState('');
-  async function run() {
-    const r = await extract.run(days ? Number(days) : undefined);
+  const extract = useTest((mode: 'quick' | 'recent' | 'full') => api.post<TestResult>('/carriers/extract', { mode }));
+  const [mode, setMode] = useState<'quick' | 'recent' | 'full' | null>(null);
+  async function run(m: 'quick' | 'recent' | 'full') {
+    setMode(m);
+    const r = await extract.run(m);
     if (r.ok) toast.success(r.message);
     qc.invalidateQueries({ queryKey: ['carrier-status'] });
     qc.invalidateQueries({ queryKey: ['carrier-companies'] });
     qc.invalidateQueries({ queryKey: ['carrier-preview'] });
   }
+  const busy = extract.running || !!st?.extracting;
   return (
     <div className="card mb-6 p-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -58,17 +62,43 @@ export function ExtractBar() {
           <Timer className="size-4" />
           {st?.nextRunAt ? `${t('Next daily report', 'التقرير اليومي القادم')}: ${fmtDateTime(st.nextRunAt)}` : t('Daily report is off', 'التقرير اليومي متوقف')}
         </div>
-        <div className="ms-auto flex items-center gap-2">
-          <Select className="h-9 w-36 py-0 text-xs" value={days} onChange={(e) => setDays(e.target.value)} aria-label={t('Days to extract', 'أيام الاستخراج')}>
-            <option value="">{t('Default days', 'الأيام الافتراضية')}</option>
-            {[1, 2, 3, 7, 8, 14, 30].map((d) => <option key={d} value={d}>{t(`Last ${d} day(s)`, `آخر ${d} يوم`)}</option>)}
-          </Select>
-          <Button variant="primary" loading={extract.running || st?.extracting} onClick={run} icon={<CloudDownload className="size-4" />} data-testid="extract-now">
-            {t('Extract orders & history now', 'استخراج الطلبات والسجل الآن')}
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <RefreshCw className="size-4" />
+          {st?.nextFullAt ? `${t('Next full fetch', 'الجلب الكامل القادم')}: ${fmtDateTime(st.nextFullAt)}` : t('Automatic full fetch is off', 'الجلب الكامل التلقائي متوقف')}
+        </div>
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          <Button size="sm" loading={busy && mode === 'quick'} disabled={busy} onClick={() => run('quick')} icon={<Zap className="size-4" />} data-testid="extract-quick" title={t('Orders changed in the last 2 days + all open orders. Fastest.', 'الطلبات المتغيرة آخر يومين + كل الطلبات المفتوحة. الأسرع.')}>
+            {t('Changes only', 'التغييرات فقط')}
+          </Button>
+          <Button size="sm" variant="primary" loading={busy && mode === 'recent'} disabled={busy} onClick={() => run('recent')} icon={<CloudDownload className="size-4" />} data-testid="extract-now" title={t('Last 10 days + all open orders; unchanged orders keep their history.', 'آخر 10 أيام + كل الطلبات المفتوحة؛ الطلبات غير المتغيرة تحتفظ بسجلها.')}>
+            {t('Last 10 days + open orders', 'آخر 10 أيام + المفتوحة')}
+          </Button>
+          <Button size="sm" variant="gold" loading={busy && mode === 'full'} disabled={busy} onClick={() => run('full')} icon={<DatabaseZap className="size-4" />} data-testid="extract-full" title={t('Every order of the full-fetch period with its complete history again. Slowest.', 'كل طلبات فترة الجلب الكامل مع سجلها كاملاً من جديد. الأبطأ.')}>
+            {t('Fetch everything', 'جلب كل شيء')}
           </Button>
         </div>
       </div>
-      {(extract.running || st?.extracting) && st?.progress && <p className="mt-2 text-xs text-slate-500">{st.progress}…</p>}
+      {(extract.running || st?.extracting) && st?.progress && <p className="mt-2 text-xs text-slate-500" data-testid="extract-progress">{st.progress}…</p>}
+      {!!st?.lastExtract?.perCompany?.length && (
+        <div className="mt-3 border-t border-slate-100 pt-3" data-testid="extract-counts">
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <span className="font-semibold text-slate-700">{t('Last extraction by delivery company', 'آخر استخراج حسب شركة الشحن')}</span>
+            <span>{st.lastExtract.orders} {t('orders', 'طلب')}</span>
+            {st.lastExtract.openOrders !== undefined && <span>{st.lastExtract.openOrders} {t('open', 'مفتوح')}</span>}
+            {st.lastExtract.skipped !== undefined && <span>{st.lastExtract.skipped} {t('unchanged (history kept)', 'بدون تغيير (السجل محفوظ)')}</span>}
+            <span>{Math.round(st.lastExtract.durationMs / 1000)} {t('s', 'ث')}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {st.lastExtract.perCompany.map((c) => (
+              <div key={c.company} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs" data-testid="extract-company-count">
+                <span className="font-semibold text-navy-900">{c.company}</span>
+                <span className="ms-2 tabular-nums text-slate-700">{c.orders.toLocaleString()}</span>
+                <span className="ms-2 text-slate-400">· {c.open} {t('open', 'مفتوح')} · {c.awaiting} {t('awaiting', 'منتظر')} · {c.refreshed} {t('refreshed', 'محدّث')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {extract.result && !extract.result.ok && <ResultBox result={extract.result} className="mt-3" />}
       {!extract.result && st?.extractError && <p className="mt-2 text-xs text-red-600">{st.extractError}</p>}
     </div>

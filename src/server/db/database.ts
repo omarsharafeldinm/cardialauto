@@ -251,6 +251,22 @@ const MIGRATIONS: string[] = [
     last_sent_at TEXT
   );
   `,
+  /* 3: delivery-side facts for analytics, and the OTO modified date for incremental extraction */ `
+  ALTER TABLE shipments ADD COLUMN modified_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN delivery_attempts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN fail_reason TEXT NOT NULL DEFAULT '';
+  ALTER TABLE shipments ADD COLUMN fail_text TEXT NOT NULL DEFAULT '';
+  ALTER TABLE shipments ADD COLUMN rto_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN returned_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN reverse_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN not_available INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN holds INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX idx_shipments_order_at ON shipments(order_at);
+  CREATE INDEX idx_shipments_delivered ON shipments(delivered_at);
+  `,
+  /* 4: screens each user may open (NULL = all) */ `
+  ALTER TABLE users ADD COLUMN screens TEXT;
+  `,
 ];
 
 export function openDatabase(file: string): DB {

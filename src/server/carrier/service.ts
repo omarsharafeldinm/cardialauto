@@ -12,7 +12,7 @@ import {
 import { analyzeCarrier, attachPrevious, buildOverview, type BranchInfo } from './analysis.js';
 import { BrevoClient } from './brevo.js';
 import { buildWorkbook, type CompanyData } from './excel.js';
-import { extractCarrierData, type ExtractResult, type StatusRules } from './extract.js';
+import { deriveExtras, extractCarrierData, type ExtractResult, type StatusRules } from './extract.js';
 import { carrierEmailHtml, carrierReportHtml, internalReportHtml, overviewEmailHtml } from './html.js';
 import { CompanyRepo, ProfileRepo, ShipmentRepo } from './repo.js';
 
@@ -82,6 +82,18 @@ export class CarrierService {
     this.companies = new CompanyRepo(ctx.db);
     this.shipments = new ShipmentRepo(ctx.db);
     this.profiles = new ProfileRepo(ctx.db);
+    this.backfill();
+  }
+
+  /** Fill the delivery-side columns (attempts, returns…) of shipments stored before they existed. */
+  private backfill(): void {
+    if (getState<number>(this.ctx.db, 'carrier.derivedVersion', 0) >= 1) return;
+    const ids = this.shipments.historyIds();
+    const events = this.shipments.eventsFor(ids);
+    this.ctx.db.transaction(() => {
+      for (const id of ids) this.shipments.setExtras(id, deriveExtras(events.get(id) ?? []));
+    })();
+    setState(this.ctx.db, 'carrier.derivedVersion', 1);
   }
 
   get dir(): string {
@@ -111,24 +123,68 @@ export class CarrierService {
   /* ------------------------------------------------------------ data */
 
   /** Pull orders + status history from OTO (shared if one is already running). */
-  extract(days?: number, user?: string): Promise<ExtractResult> {
+  /**
+   * quick  — orders changed in the last 2 days + all open orders, unchanged history kept;
+   * recent — the configured days (10) + all open orders, unchanged history kept;
+   * full   — the full-fetch days (30) + all open orders, every history fetched again.
+   */
+  extractMode(mode: 'quick' | 'recent' | 'full', user?: string): Promise<ExtractResult> {
+    const s = this.ctx.settings.all();
+    if (mode === 'full') return this.extract(s['carrier.fullFetchDays'], user, true);
+    return this.extract(mode === 'quick' ? 2 : s['carrier.lookbackDays'], user, false);
+  }
+
+  fullDue(now: DateTime): boolean {
+    const s = this.ctx.settings.all();
+    if (!s['carrier.fullFetchEnabled']) return false;
+    const [h, m] = s['carrier.fullFetchTime'].split(':').map(Number);
+    if (now < now.startOf('day').set({ hour: h, minute: m })) return false;
+    return getState<string>(this.ctx.db, 'carrier.lastFullDay', '') !== now.toFormat('yyyy-MM-dd');
+  }
+
+  markFullDone(now: DateTime): void {
+    setState(this.ctx.db, 'carrier.lastFullDay', now.toFormat('yyyy-MM-dd'));
+  }
+
+  isExtracting(): boolean {
+    return !!this.extracting;
+  }
+
+  nextFullAt(now: DateTime): string | null {
+    const s = this.ctx.settings.all();
+    if (!s['carrier.fullFetchEnabled']) return null;
+    const [h, m] = s['carrier.fullFetchTime'].split(':').map(Number);
+    const today = now.startOf('day').set({ hour: h, minute: m });
+    const done = getState<string>(this.ctx.db, 'carrier.lastFullDay', '') === now.toFormat('yyyy-MM-dd');
+    return (today > now && !done ? today : today.plus({ days: 1 })).toISO();
+  }
+
+  extract(days?: number, user?: string, full = false): Promise<ExtractResult> {
     if (this.extracting) return this.extracting;
     const s = this.ctx.settings.all();
-    // First run: go back far enough for the trend chart.
-    const firstRun = !getState<number>(this.ctx.db, 'carrier.lastExtractAt', 0);
-    const d = Math.max(1, Math.min(60, days ?? (firstRun ? s['carrier.trendDays'] + 1 : s['carrier.lookbackDays'])));
+    // At least far enough back for the trend chart.
+    const d = Math.max(1, Math.min(60, days ?? Math.max(s['carrier.lookbackDays'], s['carrier.trendDays'] + 1)));
     this.extracting = extractCarrierData(this.ctx.otoClient(), this.shipments, this.companies, {
       historyTimezone: s['oto.historyTimezone'],
       days: d,
       batchSize: 100,
       rules: this.rules(),
+      openStatuses: s['carrier.openStatuses'],
+      concurrency: 4,
+      full,
       onProgress: (m) => (this.progress = m),
     })
       .then((r) => {
         setState(this.ctx.db, 'carrier.lastExtractAt', Date.now());
+        if (full) setState(this.ctx.db, 'carrier.lastFullAt', Date.now());
         setState(this.ctx.db, 'carrier.lastExtract', { ...r, days: d });
         setState(this.ctx.db, 'carrier.extractError', null);
-        this.ctx.activity.success('carrier', `${user ? `${user}: ` : ''}Extracted ${r.orders} orders (${d} days) and ${r.events} new status events for the delivery-company reports`, { ...r });
+        const per = (r.perCompany ?? []).map((c) => `${c.company} ${c.orders}`).join(', ');
+        this.ctx.activity.success(
+          'carrier',
+          `${user ? `${user}: ` : ''}Extracted ${r.orders} orders (${d} days + ${r.openOrders ?? 0} open), ${r.historyRequests} history requests, ${r.skipped ?? 0} unchanged — ${per}`,
+          { orders: r.orders, events: r.events, skipped: r.skipped, durationMs: r.durationMs },
+        );
         return r;
       })
       .catch((e) => {
@@ -543,6 +599,8 @@ export class CarrierService {
       running: !!this.running,
       progress: this.progress,
       nextRunAt: this.nextRunAt(DateTime.now().setZone(tz)),
+      nextFullAt: this.nextFullAt(DateTime.now().setZone(tz)),
+      lastFullAt: getState<number>(this.ctx.db, 'carrier.lastFullAt', 0) || null,
       brevoReady: this.brevoReady(),
       lastRun: this.listRuns(1)[0] ?? null,
     };

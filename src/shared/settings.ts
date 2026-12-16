@@ -99,6 +99,12 @@ export interface AppSettings {
   'carrier.days': number[];
   /** Days of modified orders pulled from OTO every morning. */
   'carrier.lookbackDays': number;
+  /** Automatic full fetch (every order of carrier.fullFetchDays with its complete history). */
+  'carrier.fullFetchEnabled': boolean;
+  'carrier.fullFetchTime': string;
+  'carrier.fullFetchDays': number;
+  /** Statuses of open orders (picked up, in transit, out for delivery…) fetched on every extraction. */
+  'carrier.openStatuses': string[];
   'carrier.trendDays': number;
   'carrier.slaHours': number;
   /** Shipments created after this time are expected to be collected the next day. */
@@ -208,7 +214,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'carrier.enabled': true,
   'carrier.time': '08:30',
   'carrier.days': [0, 1, 2, 3, 4, 5, 6],
-  'carrier.lookbackDays': 2,
+  'carrier.lookbackDays': 10,
+  'carrier.fullFetchEnabled': true,
+  'carrier.fullFetchTime': '06:00',
+  'carrier.fullFetchDays': 30,
+  'carrier.openStatuses': [
+    'pickedUp', 'arrivedOriginTerminal', 'arrivedTerminal', 'departedTerminal', 'inTransit', 'shipmentInProgress', 'arrivedDestinationTerminal',
+    'arrivedDestination', 'outForDelivery', 'undeliveredAttempt', 'shipmentOnHold', 'heldForPickup', 'returnProcessing',
+  ],
   'carrier.trendDays': 7,
   'carrier.slaHours': 24,
   'carrier.cutoff': '16:00',

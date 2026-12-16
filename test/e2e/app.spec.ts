@@ -168,6 +168,14 @@ test('delivery companies: extract OTO orders & history, edit a company', async (
   await page.getByTestId('extract-now').click();
   await expect(page.getByText(/Fetched \d+ orders and \d+ new status events/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('company-card').first()).toBeVisible();
+  await expect(page.getByTestId('extract-company-count').filter({ hasText: 'Sahab' })).toBeVisible();
+  // the quick fetch keeps the stored history of unchanged orders
+  await page.getByTestId('extract-quick').click();
+  await expect(page.getByText(/\([1-9]\d* unchanged skipped\)/).first()).toBeVisible({ timeout: 60_000 });
+  const quick = await (await page.request.get('/api/carriers/status')).json();
+  expect(quick.lastExtract.skipped).toBeGreaterThan(0);
+  expect(quick.nextFullAt).toBeTruthy();
+  await expect(page.getByTestId('extract-full')).toBeEnabled();
   const sahab = page.getByTestId('company-card').filter({ hasText: 'Sahab' });
   await sahab.getByRole('button', { name: 'Edit' }).click();
   await page.locator('textarea[name="emails"]').fill('ops@sahab.test');
@@ -254,6 +262,36 @@ test('admin creates a user; the user cannot open admin pages', async ({ browser 
   expect((await p2.request.put('/api/settings', { data: { 'schedule.enabled': false } })).status()).toBe(403);
   await p2.goto('/settings');
   await expect(p2.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await ctx.close();
+});
+
+test('admin chooses the screens a user can open', async ({ browser }) => {
+  await page.goto('/users');
+  await page.getByTestId('add-user').click();
+  await page.locator('input[name="username"]').fill('carrierops');
+  await page.locator('input[name="password"]').fill('Carrier-pass-1');
+  await page.getByTestId('screen-picker').getByRole('switch').click();
+  for (const id of ['dashboard', 'designer', 'branches', 'supervisors', 'regions', 'recipients', 'activity', 'reports']) await page.getByTestId(`screen-${id}`).uncheck();
+  await page.getByTestId('save-user').click();
+  await expect(page.getByTestId('user-row').filter({ hasText: 'carrierops' }).getByTestId('user-screens')).toContainText('2 /');
+
+  const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:8091' });
+  const p2 = await ctx.newPage();
+  await p2.addInitScript(() => localStorage.setItem('cardial.lang', 'en'));
+  await p2.goto('/');
+  await p2.locator('#username').fill('carrierops');
+  await p2.locator('#password').fill('Carrier-pass-1');
+  await p2.getByRole('button', { name: 'Sign in' }).click();
+  await expect(p2).toHaveURL(/\/delivery-reports/);
+  await expect(p2.getByRole('link', { name: 'Delivery companies' })).toBeVisible();
+  await expect(p2.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
+  await expect(p2.getByRole('link', { name: 'Branches' })).toHaveCount(0);
+  expect((await p2.request.get('/api/dashboard')).status()).toBe(403);
+  expect((await p2.request.get('/api/activity')).status()).toBe(403);
+  expect((await p2.request.post('/api/branches', { data: { code: '9999', name: 'x' } })).status()).toBe(403);
+  expect((await p2.request.get('/api/carriers/status')).status()).toBe(200);
+  await p2.goto('/branches');
+  await expect(p2).toHaveURL(/\/delivery-reports/);
   await ctx.close();
 });
 

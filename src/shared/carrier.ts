@@ -51,6 +51,52 @@ export interface ShipmentRecord {
   paymentMethod: string;
   city: string;
   packages: number;
+  /** OTO modifiedDate — an unchanged value lets the extraction skip the history request. */
+  modifiedAt?: number | null;
+  /** Unsuccessful delivery attempts (undeliveredAttempt events). */
+  deliveryAttempts?: number;
+  /** Category of the last failed delivery attempt (see FAIL_REASONS). */
+  failReason?: string;
+  /** Text OTO gave for the last failed attempt. */
+  failText?: string;
+  /** Return to origin started (returnProcessing / returned). */
+  rtoAt?: number | null;
+  /** Shipment back at origin. */
+  returnedAt?: number | null;
+  /** Customer return (reverse shipment) created. */
+  reverseAt?: number | null;
+  /** "Not available in branch" events — the store could not fulfil the order. */
+  notAvailable?: number;
+  /** Times the delivery company put the shipment on hold. */
+  holds?: number;
+}
+
+/** Failed-delivery reasons, classified from the free text OTO / the delivery company send. */
+export const FAIL_REASONS = [
+  { id: 'closed', en: 'Premises closed', ar: 'المكان مغلق', re: /closed/i },
+  { id: 'noAnswer', en: 'No answer', ar: 'لا يرد', re: /no answer|not answer|no response|unreachable|not reachable/i },
+  { id: 'notHome', en: 'Customer not home', ar: 'العميل غير موجود', re: /not (at )?home|not available|absent/i },
+  { id: 'address', en: 'Address issue', ar: 'مشكلة في العنوان', re: /address|location|wrong city|incomplete/i },
+  { id: 'reschedule', en: 'Rescheduled by customer', ar: 'إعادة جدولة', re: /reschedul|future delivery|postpone|another day/i },
+  { id: 'refused', en: 'Refused', ar: 'رفض الاستلام', re: /refus|reject|declin|cancel/i },
+  { id: 'remote', en: 'Remote area', ar: 'منطقة نائية', re: /remote|out of (coverage|area)/i },
+  { id: 'phone', en: 'Wrong phone', ar: 'رقم الهاتف خاطئ', re: /phone|mobile|contact number/i },
+  { id: 'other', en: 'Other', ar: 'أخرى', re: /.*/ },
+] as const;
+export type FailReason = (typeof FAIL_REASONS)[number]['id'];
+
+export function failReasonOf(text: string): FailReason {
+  const t = String(text ?? '').trim();
+  if (!t || /^failed$/i.test(t)) return 'other';
+  return (FAIL_REASONS.find((r) => r.re.test(t))?.id ?? 'other') as FailReason;
+}
+
+export interface ExtractCompanyCount {
+  company: string;
+  orders: number;
+  open: number;
+  awaiting: number;
+  refreshed: number;
 }
 
 export type VisitStatus = 'full' | 'partial' | 'missed' | 'none';

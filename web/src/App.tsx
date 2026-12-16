@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { useAuthStatus, useMe } from './lib/hooks';
+import { SCREENS, canSee } from '@shared/screens';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { LoginPage, SetupPage } from './pages/Auth';
@@ -24,6 +25,25 @@ import { CarrierReportsPage } from './pages/CarrierReports';
 
 function AdminOnly({ children }: { children: ReactNode }) {
   return useMe().role === 'admin' ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+/** Opens a screen only for users the administrator gave it to; others go to their first screen. */
+function Screen({ id, children }: { id: string; children: ReactNode }) {
+  const me = useMe();
+  if (canSee(me, id)) return <>{children}</>;
+  const first = SCREENS.find((s) => canSee(me, s.id));
+  if (!first || first.path === '/' ) return id === 'dashboard' ? <NoAccess /> : <Navigate to="/" replace />;
+  return <Navigate to={first.path} replace />;
+}
+
+function NoAccess() {
+  const { t } = useI18n();
+  return (
+    <div className="card mx-auto mt-16 max-w-md p-8 text-center" data-testid="no-access">
+      <h1 className="text-lg font-semibold text-navy-900">{t('No screens yet', 'لا توجد شاشات بعد')}</h1>
+      <p className="mt-2 text-sm text-slate-500">{t('Your administrator has not given you access to any screen. Please contact them.', 'لم يمنحك المدير صلاحية أي شاشة بعد. يرجى التواصل معه.')}</p>
+    </div>
+  );
 }
 
 function Shell() {
@@ -62,19 +82,19 @@ function Shell() {
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/setup" element={<Navigate to="/" replace />} />
         <Route element={<Layout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="designer" element={<DesignerPage />} />
-          <Route path="delivery-reports" element={<CarrierReportsPage />} />
-          <Route path="carriers" element={<CarriersPage />} />
-          <Route path="branches" element={<BranchesPage />} />
-          <Route path="supervisors" element={<SupervisorsPage />} />
-          <Route path="regions" element={<RegionsPage />} />
-          <Route path="recipients" element={<RecipientsPage />} />
+          <Route index element={<Screen id="dashboard"><DashboardPage /></Screen>} />
+          <Route path="reports" element={<Screen id="reports"><ReportsPage /></Screen>} />
+          <Route path="designer" element={<Screen id="designer"><DesignerPage /></Screen>} />
+          <Route path="delivery-reports" element={<Screen id="deliveryReports"><CarrierReportsPage /></Screen>} />
+          <Route path="carriers" element={<Screen id="carriers"><CarriersPage /></Screen>} />
+          <Route path="branches" element={<Screen id="branches"><BranchesPage /></Screen>} />
+          <Route path="supervisors" element={<Screen id="supervisors"><SupervisorsPage /></Screen>} />
+          <Route path="regions" element={<Screen id="regions"><RegionsPage /></Screen>} />
+          <Route path="recipients" element={<Screen id="recipients"><RecipientsPage /></Screen>} />
           <Route path="schedule" element={<AdminOnly><SchedulePage /></AdminOnly>} />
           <Route path="settings" element={<AdminOnly><SettingsPage /></AdminOnly>} />
           <Route path="users" element={<AdminOnly><UsersPage /></AdminOnly>} />
-          <Route path="activity" element={<ActivityPage />} />
+          <Route path="activity" element={<Screen id="activity"><ActivityPage /></Screen>} />
           <Route path="account" element={<AccountPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

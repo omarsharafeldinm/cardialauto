@@ -93,6 +93,11 @@ export class Scheduler {
       // 3) Daily delivery-company reports (08:30 by default). Runs in the background so the
       //    hourly reports are never held up; marked done first so a failure is not retried
       //    every minute (the run is listed with its error and can be re-run by hand).
+      // Automatic full fetch (06:00 by default) so the data is fresh before the daily report.
+      if (this.carriers && this.otoReady() && this.carriers.fullDue(now) && !this.carriers.isExtracting() && !this.carriers.isRunning()) {
+        this.carriers.markFullDone(now);
+        void this.carriers.extractMode('full', 'schedule').catch(() => undefined);
+      }
       if (this.carriers && this.otoReady() && this.carriers.due(now) && !this.carriers.isRunning()) {
         this.carriers.markDone(now);
         void this.carriers.run({ trigger: 'schedule', extract: true, send: true, profiles: true }).catch(() => undefined);

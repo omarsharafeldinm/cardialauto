@@ -143,6 +143,8 @@ export interface User {
   displayName: string;
   role: UserRole;
   active: boolean;
+  /** Screens this user may open; null = every screen. Ignored for administrators. */
+  screens: string[] | null;
   createdAt: string;
   lastLoginAt: string | null;
 }

@@ -72,14 +72,14 @@ export async function authRoutes(api: FastifyInstance, { ctx }: Services) {
   api.get('/users', { preHandler: requireAdmin }, async () => ctx.users.list());
 
   api.post('/users', { preHandler: requireAdmin }, async (req) => {
-    const b = (req.body ?? {}) as { username?: string; password?: string; displayName?: string; role?: UserRole };
-    const user = ctx.users.create({ username: String(b.username ?? ''), password: String(b.password ?? ''), displayName: b.displayName, role: b.role });
+    const b = (req.body ?? {}) as { username?: string; password?: string; displayName?: string; role?: UserRole; screens?: string[] | null };
+    const user = ctx.users.create({ username: String(b.username ?? ''), password: String(b.password ?? ''), displayName: b.displayName, role: b.role, screens: b.screens });
     ctx.activity.info('users', `${req.user!.username} created user "${user.username}" (${user.role})`);
     return user;
   });
 
   api.patch('/users/:id', { preHandler: requireAdmin }, async (req) => {
-    const b = (req.body ?? {}) as { displayName?: string; role?: UserRole; active?: boolean; password?: string };
+    const b = (req.body ?? {}) as { displayName?: string; role?: UserRole; active?: boolean; password?: string; screens?: string[] | null };
     const user = ctx.users.update(idParam(req), b, req.user!.id);
     ctx.activity.info('users', `${req.user!.username} updated user "${user.username}"`);
     return user;

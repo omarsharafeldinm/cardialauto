@@ -100,7 +100,7 @@ function validateSetting(key: SettingKey, value: unknown): unknown {
     if (key === 'report.summaryPosition' && !['first', 'last', 'none'].includes(value as string)) fail('expected first, last or none');
     if (key === 'general.defaultLanguage' && !['ar', 'en'].includes(value as string)) fail('expected ar or en');
     const v = (value as string).trim();
-    if (/(activeFrom|activeTo|WindowStart|carrier\.time|carrier\.cutoff)$/.test(key) && !/^([01]?\d|2[0-4]):[0-5]\d$/.test(v)) fail('expected HH:mm');
+    if (/(activeFrom|activeTo|WindowStart|carrier\.time|carrier\.cutoff|carrier\.fullFetchTime)$/.test(key) && !/^([01]?\d|2[0-4]):[0-5]\d$/.test(v)) fail('expected HH:mm');
     if (/(senderEmail|replyTo)$/.test(key) && v && !EMAIL.test(v)) fail('expected an e-mail address');
     if (/(internalEmails|defaultCc)$/.test(key)) {
       const bad = splitEmails(v).filter((e) => !EMAIL.test(e));

@@ -1,3 +1,4 @@
+import { chunk } from '../lib/util.js';
 import type { DB } from '../db/database.js';
 import { carrierAlias, carrierDisplayName, normalizeDesign, type Audience, type CarrierDesign, type CarrierProfile, type DeliveryCompany, type ShipmentRecord } from '../../shared/carrier.js';
 import { HttpError } from '../services/users.js';
@@ -165,6 +166,15 @@ export class CompanyRepo {
 }
 
 interface ShipmentRow {
+  modified_at: number | null;
+  delivery_attempts: number;
+  fail_reason: string;
+  fail_text: string;
+  rto_at: number | null;
+  returned_at: number | null;
+  reverse_at: number | null;
+  not_available: number;
+  holds: number;
   order_id: string;
   oto_id: string;
   carrier: string;
@@ -230,7 +240,66 @@ export class ShipmentRepo {
       paymentMethod: r.payment_method,
       city: r.city,
       packages: r.packages,
+      modifiedAt: r.modified_at,
+      deliveryAttempts: r.delivery_attempts,
+      failReason: r.fail_reason,
+      failText: r.fail_text,
+      rtoAt: r.rto_at,
+      returnedAt: r.returned_at,
+      reverseAt: r.reverse_at,
+      notAvailable: r.not_available,
+      holds: r.holds,
     };
+  }
+
+  /** What the extraction needs to decide whether an order's history must be fetched again. */
+  syncInfo(ids: string[]): Map<string, { modifiedAt: number | null; status: string; hasHistory: boolean }> {
+    const out = new Map<string, { modifiedAt: number | null; status: string; hasHistory: boolean }>();
+    for (const part of chunk(ids, 500)) {
+      const rows = this.db
+        .prepare(`SELECT order_id, modified_at, status, has_history FROM shipments WHERE order_id IN (${part.map(() => '?').join(',')})`)
+        .all(...part) as { order_id: string; modified_at: number | null; status: string; has_history: number }[];
+      for (const r of rows) out.set(r.order_id, { modifiedAt: r.modified_at, status: r.status, hasHistory: !!r.has_history });
+    }
+    return out;
+  }
+
+  /** Stored history of many orders at once, sorted by time. */
+  eventsFor(ids: string[]): Map<string, { at: number; status: string; description: string }[]> {
+    const out = new Map<string, { at: number; status: string; description: string }[]>();
+    for (const part of chunk(ids, 500)) {
+      const rows = this.db
+        .prepare(`SELECT order_id, at, status, description FROM shipment_events WHERE order_id IN (${part.map(() => '?').join(',')}) ORDER BY at`)
+        .all(...part) as { order_id: string; at: number; status: string; description: string }[];
+      for (const r of rows) {
+        const list = out.get(r.order_id) ?? [];
+        list.push({ at: r.at, status: r.status, description: r.description });
+        out.set(r.order_id, list);
+      }
+    }
+    return out;
+  }
+
+  setExtras(orderId: string, e: { deliveryAttempts: number; failReason: string; failText: string; rtoAt: number | null; returnedAt: number | null; reverseAt: number | null; notAvailable: number; holds: number }): void {
+    this.db
+      .prepare('UPDATE shipments SET delivery_attempts = ?, fail_reason = ?, fail_text = ?, rto_at = ?, returned_at = ?, reverse_at = ?, not_available = ?, holds = ? WHERE order_id = ?')
+      .run(e.deliveryAttempts, e.failReason, e.failText, e.rtoAt, e.returnedAt, e.reverseAt, e.notAvailable, e.holds, orderId);
+  }
+
+  historyIds(): string[] {
+    return (this.db.prepare('SELECT order_id FROM shipments WHERE has_history = 1').all() as { order_id: string }[]).map((r) => r.order_id);
+  }
+
+  /** Every stored shipment whose shipment or order time is inside [fromMs, toMs], or that is still open. */
+  range(fromMs: number, toMs: number): ShipmentRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM shipments WHERE (COALESCE(shipment_at, order_at) BETWEEN ? AND ?)
+           OR (delivered_at BETWEEN ? AND ?) OR (picked_at BETWEEN ? AND ?)
+           OR (canceled_at IS NULL AND delivered_at IS NULL AND returned_at IS NULL AND COALESCE(shipment_at, order_at) >= ?)`,
+      )
+      .all(fromMs, toMs, fromMs, toMs, fromMs, toMs, fromMs - 45 * 86_400_000) as ShipmentRow[];
+    return rows.map((r) => this.map(r));
   }
 
   /**
@@ -242,13 +311,17 @@ export class ShipmentRepo {
       s.orderId, s.otoId, s.carrier, carrierAlias(s.carrier), s.dcCode, s.serviceType, s.shipmentNumber, s.trackingUrl, s.status, s.statusAt,
       s.branchCode, s.branchName, s.orderAt, s.assignedAt, s.shipmentAt, s.pickedAt, s.pickedInferred ? 1 : 0, s.outForDeliveryAt, s.deliveredAt,
       s.canceledAt, s.pickupAttempts, s.amount, s.paymentMethod, s.city, s.packages, hasHistory ? 1 : 0, Date.now(),
+      s.modifiedAt ?? null, s.deliveryAttempts ?? 0, s.failReason ?? '', s.failText ?? '', s.rtoAt ?? null, s.returnedAt ?? null, s.reverseAt ?? null,
+      s.notAvailable ?? 0, s.holds ?? 0,
     ];
+    const extra = (col: string) => (hasHistory ? `excluded.${col}` : `shipments.${col}`);
     const keep = (col: string) => (hasHistory ? `excluded.${col}` : `CASE WHEN shipments.has_history = 1 THEN COALESCE(shipments.${col}, excluded.${col}) ELSE excluded.${col} END`);
     this.db
       .prepare(
         `INSERT INTO shipments (order_id, oto_id, carrier, carrier_alias, dc_code, service_type, shipment_number, tracking_url, status, status_at,
            branch_code, branch_name, order_at, assigned_at, shipment_at, picked_at, picked_inferred, out_for_delivery_at, delivered_at,
-           canceled_at, pickup_attempts, amount, payment_method, city, packages, has_history, updated_at)
+           canceled_at, pickup_attempts, amount, payment_method, city, packages, has_history, updated_at,
+           modified_at, delivery_attempts, fail_reason, fail_text, rto_at, returned_at, reverse_at, not_available, holds)
          VALUES (${params.map(() => '?').join(',')})
          ON CONFLICT(order_id) DO UPDATE SET
            oto_id = excluded.oto_id, carrier = excluded.carrier, carrier_alias = excluded.carrier_alias,
@@ -262,7 +335,10 @@ export class ShipmentRepo {
            canceled_at = excluded.canceled_at,
            pickup_attempts = ${hasHistory ? 'excluded.pickup_attempts' : 'shipments.pickup_attempts'},
            amount = excluded.amount, payment_method = excluded.payment_method, city = excluded.city, packages = excluded.packages,
-           has_history = MAX(shipments.has_history, excluded.has_history), updated_at = excluded.updated_at`,
+           has_history = MAX(shipments.has_history, excluded.has_history), updated_at = excluded.updated_at,
+           modified_at = ${extra('modified_at')}, delivery_attempts = ${extra('delivery_attempts')}, fail_reason = ${extra('fail_reason')},
+           fail_text = ${extra('fail_text')}, rto_at = ${extra('rto_at')}, returned_at = ${extra('returned_at')}, reverse_at = ${extra('reverse_at')},
+           not_available = ${extra('not_available')}, holds = ${extra('holds')}`,
       )
       .run(...params);
   }

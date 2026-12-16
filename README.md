@@ -68,3 +68,23 @@ Setup:
 - **Settings → E-mail (Brevo).** Enter an API key (`xkeysib-…`) and a sender address that is verified in Brevo. Click *Test connection*, then *Send test*.
 - **Delivery companies.** Run *Extract orders & history now*, then add each company's report e-mails. You can merge OTO accounts here (for example AJEX CA with AJEX AMN).
 - **Delivery reports → Excel builder.** Choose sheets and columns, their order and names, the sections and your notes. Then download, send, or *Save as layout* with e-mails and *daily* turned on.
+
+### Fetching OTO data
+
+The **Delivery companies** page and the delivery-reports page have three fetch buttons:
+
+| Button | Fetches | Speed |
+|---|---|---|
+| **Changes only** | Orders changed in the last 2 days, plus every open order. Orders that haven't changed keep their stored history. | Fastest |
+| **Last 10 days + open orders** | The configured number of days (10 by default), plus every open order. Orders that haven't changed keep their stored history. | Fast |
+| **Fetch everything** | Every order from the full-fetch period (30 days by default), plus every open order, with the complete history fetched again. | Slowest |
+
+"Open" means waiting for pickup, picked up, in transit, out for delivery, on hold, or returning.
+
+Order lists and history requests are sent a few at a time. After each fetch, the bar shows how many orders were fetched for each delivery company.
+
+A **full fetch runs automatically every day at 06:00 (Riyadh)**, so the data is complete before the 08:30 report. You can change this under Delivery reports → Daily schedule & rules.
+
+### Screens per user
+
+Under **Users**, the administrator picks the screens each user can open. Hidden screens disappear from the menu, are skipped by the router, and their API calls are refused by the server. Administrators always see everything. "All screens" also grants screens that are added later.

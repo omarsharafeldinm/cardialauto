@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import type { OtoClient, OtoHistoryItem, OtoOrder } from '../oto/client.js';
-import type { ShipmentRecord } from '../../shared/carrier.js';
+import { carrierAlias, failReasonOf, type ExtractCompanyCount, type ShipmentRecord } from '../../shared/carrier.js';
 import { parseOtoDate } from '../lib/time.js';
 import { chunk } from '../lib/util.js';
 import type { CompanyRepo, ShipmentEvent, ShipmentRepo } from './repo.js';
@@ -17,6 +17,12 @@ export interface ExtractOptions {
   days: number;
   batchSize: number;
   rules: StatusRules;
+  /** Statuses of orders that are still open (not delivered / cancelled / returned); all are fetched. */
+  openStatuses?: string[];
+  /** History requests sent at the same time. */
+  concurrency?: number;
+  /** Re-fetch the history of every order, even unchanged ones. */
+  full?: boolean;
   now?: DateTime;
   onProgress?: (msg: string) => void;
 }
@@ -27,6 +33,40 @@ export interface ExtractResult {
   events: number;
   historyRequests: number;
   durationMs: number;
+  /** Orders whose OTO modified date had not changed: their stored history was kept. */
+  skipped?: number;
+  openOrders?: number;
+  perCompany?: ExtractCompanyCount[];
+}
+
+export interface Extras {
+  deliveryAttempts: number;
+  failReason: string;
+  failText: string;
+  rtoAt: number | null;
+  returnedAt: number | null;
+  reverseAt: number | null;
+  notAvailable: number;
+  holds: number;
+}
+
+const RTO = new Set(['returnProcessing', 'returned']);
+const REVERSE = /^(newReturn|returnShipmentProcessing|reverse)/;
+
+/** Delivery-side facts from a status history (sorted by time). Pure; also used to backfill stored rows. */
+export function deriveExtras(history: { at: number; status: string; description?: string }[]): Extras {
+  const fails = history.filter((h) => h.status === 'undeliveredAttempt');
+  const last = fails.at(-1);
+  return {
+    deliveryAttempts: fails.length,
+    failReason: last ? failReasonOf(last.description ?? '') : '',
+    failText: (last?.description ?? '').slice(0, 300),
+    rtoAt: history.find((h) => RTO.has(h.status))?.at ?? null,
+    returnedAt: history.find((h) => h.status === 'returned')?.at ?? null,
+    reverseAt: history.find((h) => REVERSE.test(h.status))?.at ?? null,
+    notAvailable: history.filter((h) => h.status === 'notAvailableBR').length,
+    holds: history.filter((h) => h.status === 'shipmentOnHold').length,
+  };
 }
 
 const CREATION = new Set(['searchingDriver', 'shipmentCreated']);
@@ -107,6 +147,8 @@ export function buildShipment(o: OtoOrder, item: OtoHistoryItem | undefined, tz:
     paymentMethod: String(o.paymentMethod ?? item?.payment_method ?? ''),
     city,
     packages: Number(o.packageCount ?? item?.packageCount ?? 1) || 1,
+    modifiedAt: ms(o.modifiedDate),
+    ...deriveExtras(history),
   };
 }
 
@@ -126,45 +168,102 @@ export function historyEvents(item: OtoHistoryItem, tz: string): ShipmentEvent[]
 }
 
 /**
- * Daily extraction: every order modified in the last `days` days plus every order still
- * waiting for a driver, with the full status history of each.
+ * Extraction: every order modified in the last `days` days plus every order that is still open
+ * (waiting for a driver, in transit, out for delivery…), with the status history of each.
+ * Orders whose OTO modified date did not change since the last extraction keep their stored
+ * history, so only new or changed orders cost a (slow) history request. History requests run
+ * a few at a time.
  */
 export async function extractCarrierData(client: OtoClient, shipments: ShipmentRepo, companies: CompanyRepo, opts: ExtractOptions): Promise<ExtractResult> {
   const started = Date.now();
   const now = (opts.now ?? DateTime.now()).setZone(opts.historyTimezone);
   const fetched = new Map<string, OtoOrder>();
-  for (let i = Math.max(1, opts.days) - 1; i >= 0; i--) {
-    const day = now.minus({ days: i }).toFormat('yyyy-MM-dd');
-    opts.onProgress?.(`Orders modified on ${day}`);
-    for (const o of await client.allOrders({ modifiedDate: day })) fetched.set(String(o.orderId), o);
-  }
-  for (const status of opts.rules.awaiting) {
-    opts.onProgress?.(`Orders in ${status}`);
-    for (const o of await client.allOrders({ status })) fetched.set(String(o.orderId), o);
+  const open = new Set([...opts.rules.awaiting, ...(opts.openStatuses ?? [])]);
+  // Order lists: every day and every open status, a few lists (and pages) at a time.
+  const queries: { modifiedDate?: string; status?: string }[] = [
+    ...Array.from({ length: Math.max(1, opts.days) }, (_, i) => ({ modifiedDate: now.minus({ days: i }).toFormat('yyyy-MM-dd') })),
+    ...[...open].map((status) => ({ status })),
+  ];
+  const par = Math.max(1, Math.min(8, opts.concurrency ?? 4));
+  let done = 0;
+  let q = 0;
+  const lister = async () => {
+    while (q < queries.length) {
+      const query = queries[q++];
+      const list = await client.allOrders(query, 500, 2);
+      for (const o of list) fetched.set(String(o.orderId), o);
+      done++;
+      opts.onProgress?.(`Order lists ${done}/${queries.length} (${fetched.size} orders)`);
+    }
+  };
+  opts.onProgress?.(`Order lists 0/${queries.length}`);
+  await Promise.all(Array.from({ length: Math.min(par, queries.length) }, lister));
+
+  const ms = (v: unknown) => parseOtoDate(v, opts.historyTimezone)?.toMillis() ?? null;
+  const known = shipments.syncInfo([...fetched.keys()]);
+  const ids: string[] = [];
+  let skipped = 0;
+  for (const [id, o] of fetched) {
+    const k = known.get(id);
+    const mod = ms(o.modifiedDate);
+    if (!opts.full && k && k.hasHistory && mod !== null && k.modifiedAt === mod && k.status === String(o.status ?? '')) skipped++;
+    else ids.push(id);
   }
 
-  const ids = [...fetched.keys()];
+  // Order counts per delivery company (by OTO delivery name, grouped into companies).
+  const awaiting = new Set(opts.rules.awaiting);
+  const counts = new Map<string, ExtractCompanyCount>();
+  const nameOf = new Map<string, string>();
+  const refreshedIds = new Set(ids);
+  for (const [id, o] of fetched) {
+    const raw = String(o.deliveryName ?? '').trim();
+    if (!raw) continue;
+    if (!nameOf.has(raw)) nameOf.set(raw, companies.forCarrier(raw)?.name ?? raw);
+    const company = nameOf.get(raw)!;
+    const c = counts.get(company) ?? { company, orders: 0, open: 0, awaiting: 0, refreshed: 0 };
+    c.orders++;
+    if (open.has(String(o.status))) c.open++;
+    if (awaiting.has(String(o.status))) c.awaiting++;
+    if (refreshedIds.has(id)) c.refreshed++;
+    counts.set(company, c);
+  }
+
+  const size = Math.max(1, Math.min(100, opts.batchSize));
+  const batches = chunk(ids, size);
   let events = 0;
   let historyRequests = 0;
   let stored = 0;
-  const seenCarriers = new Set<string>();
-  for (const batch of chunk(ids, Math.max(1, Math.min(100, opts.batchSize)))) {
-    historyRequests++;
-    opts.onProgress?.(`History ${historyRequests}/${Math.ceil(ids.length / Math.max(1, Math.min(100, opts.batchSize)))}`);
-    const items = await client.orderHistory(batch);
-    const byId = new Map(items.map((i) => [String(i.orderId), i]));
-    for (const id of batch) {
-      const o = fetched.get(id)!;
-      const item = byId.get(id);
-      const rec = buildShipment(o, item, opts.historyTimezone, opts.rules);
-      shipments.upsert(rec, !!item);
-      stored++;
-      if (item) events += shipments.insertEvents(historyEvents(item, opts.historyTimezone));
-      if (rec.carrier && !seenCarriers.has(rec.carrier)) {
-        seenCarriers.add(rec.carrier);
-        companies.forCarrier(rec.carrier);
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++];
+      historyRequests++;
+      opts.onProgress?.(`History ${historyRequests}/${batches.length} (${skipped} unchanged orders skipped)`);
+      const items = await client.orderHistory(batch);
+      const byId = new Map(items.map((i) => [String(i.orderId), i]));
+      for (const id of batch) {
+        const o = fetched.get(id)!;
+        const item = byId.get(id);
+        const rec = buildShipment(o, item, opts.historyTimezone, opts.rules);
+        shipments.upsert(rec, !!item);
+        stored++;
+        if (item) events += shipments.insertEvents(historyEvents(item, opts.historyTimezone));
       }
     }
-  }
-  return { orders: fetched.size, shipments: stored, events, historyRequests, durationMs: Date.now() - started };
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(8, opts.concurrency ?? 4)) }, worker));
+  const perCompany = [...counts.values()].sort((a, b) => b.orders - a.orders);
+  return {
+    orders: fetched.size,
+    shipments: stored,
+    events,
+    historyRequests,
+    durationMs: Date.now() - started,
+    skipped,
+    openOrders: [...fetched.values()].filter((o) => open.has(String(o.status))).length,
+    perCompany,
+  };
 }
+
+/** Alias of an OTO delivery name, re-exported for callers that only import the extractor. */
+export { carrierAlias };

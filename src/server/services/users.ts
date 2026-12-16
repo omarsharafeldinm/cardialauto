@@ -1,6 +1,7 @@
 import type { DB } from '../db/database.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from '../lib/crypto.js';
 import type { User, UserRole } from '../../shared/types.js';
+import { cleanScreens } from '../../shared/screens.js';
 
 interface UserRow {
   id: number;
@@ -9,11 +10,17 @@ interface UserRow {
   password_hash: string;
   role: UserRole;
   active: number;
+  screens: string | null;
   created_at: string;
   last_login_at: string | null;
 }
 
 const SESSION_DAYS = 14;
+
+function screensJson(v: unknown): string | null {
+  const s = cleanScreens(v);
+  return s === null ? null : JSON.stringify(s);
+}
 
 function toUser(r: UserRow): User {
   return {
@@ -22,6 +29,7 @@ function toUser(r: UserRow): User {
     displayName: r.display_name,
     role: r.role,
     active: !!r.active,
+    screens: r.screens ? cleanScreens(JSON.parse(r.screens)) : null,
     createdAt: r.created_at,
     lastLoginAt: r.last_login_at,
   };
@@ -74,7 +82,7 @@ export class UserService {
     return r ? toUser(r) : null;
   }
 
-  create(input: { username: string; password: string; displayName?: string; role?: UserRole }): User {
+  create(input: { username: string; password: string; displayName?: string; role?: UserRole; screens?: string[] | null }): User {
     const username = input.username.trim().toLowerCase();
     validateCredentials(username, input.password);
     if (this.db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
@@ -82,12 +90,12 @@ export class UserService {
     }
     const role: UserRole = input.role === 'admin' ? 'admin' : 'user';
     const info = this.db
-      .prepare('INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run(username, input.displayName?.trim() || username, hashPassword(input.password), role);
+      .prepare('INSERT INTO users (username, display_name, password_hash, role, screens) VALUES (?, ?, ?, ?, ?)')
+      .run(username, input.displayName?.trim() || username, hashPassword(input.password), role, screensJson(input.screens));
     return this.get(Number(info.lastInsertRowid))!;
   }
 
-  update(id: number, patch: { displayName?: string; role?: UserRole; active?: boolean; password?: string }, actorId: number): User {
+  update(id: number, patch: { displayName?: string; role?: UserRole; active?: boolean; password?: string; screens?: string[] | null }, actorId: number): User {
     const user = this.get(id);
     if (!user) throw new HttpError(404, 'User not found');
     if (id === actorId && (patch.role === 'user' || patch.active === false)) {
@@ -99,6 +107,7 @@ export class UserService {
     if (patch.password !== undefined) validateCredentials(user.username, patch.password);
     this.db.transaction(() => {
       if (patch.displayName !== undefined) this.db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(patch.displayName.trim(), id);
+      if (patch.screens !== undefined) this.db.prepare('UPDATE users SET screens = ? WHERE id = ?').run(screensJson(patch.screens), id);
       if (patch.role) this.db.prepare('UPDATE users SET role = ? WHERE id = ?').run(patch.role === 'admin' ? 'admin' : 'user', id);
       if (patch.active !== undefined) {
         this.db.prepare('UPDATE users SET active = ? WHERE id = ?').run(patch.active ? 1 : 0, id);

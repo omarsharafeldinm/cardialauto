@@ -145,10 +145,12 @@ export class OtoClient {
   }
 
   private async throttle(): Promise<void> {
+    // Reserve the next slot first, so requests started in parallel stay `gap` apart.
     const gap = this.cfg.requestDelayMs ?? 0;
-    const wait = this.lastRequestAt + gap - Date.now();
+    const slot = Math.max(Date.now(), this.lastRequestAt + gap);
+    this.lastRequestAt = slot;
+    const wait = slot - Date.now();
     if (wait > 0) await sleep(wait);
-    this.lastRequestAt = Date.now();
   }
 
   async request<T = any>(method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}): Promise<T> {
@@ -223,14 +225,31 @@ export class OtoClient {
     return { orders, totalPage: Number.isFinite(totalPage) ? totalPage : 0 };
   }
 
-  /** All pages of GET /orders (max 100 per page). */
-  async allOrders(query: { minDate?: string; maxDate?: string; status?: string; modifiedDate?: string }, maxPages = 500): Promise<OtoOrder[]> {
-    const out: OtoOrder[] = [];
-    for (let page = 1; page <= maxPages; page++) {
-      const { orders, totalPage } = await this.ordersPage({ ...query, page });
-      out.push(...orders);
-      if (!orders.length || page >= totalPage) break;
+  /** All pages of GET /orders (max 100 per page). After the first page the rest are fetched `concurrency` at a time. */
+  async allOrders(query: { minDate?: string; maxDate?: string; status?: string; modifiedDate?: string }, maxPages = 500, concurrency = 1): Promise<OtoOrder[]> {
+    const first = await this.ordersPage({ ...query, page: 1 });
+    const out: OtoOrder[] = [...first.orders];
+    const last = Math.min(maxPages, first.totalPage);
+    if (!first.orders.length || last <= 1) return out;
+    if (concurrency <= 1) {
+      for (let page = 2; page <= last; page++) {
+        const { orders } = await this.ordersPage({ ...query, page });
+        out.push(...orders);
+        if (!orders.length) break;
+      }
+      return out;
     }
+    const pages = Array.from({ length: last - 1 }, (_, i) => i + 2);
+    const results = new Map<number, OtoOrder[]>();
+    let next = 0;
+    const worker = async () => {
+      while (next < pages.length) {
+        const page = pages[next++];
+        results.set(page, (await this.ordersPage({ ...query, page })).orders);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, pages.length) }, worker));
+    for (const p of pages) out.push(...(results.get(p) ?? []));
     return out;
   }
 

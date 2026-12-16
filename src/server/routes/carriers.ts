@@ -77,10 +77,17 @@ export async function carrierRoutes(api: FastifyInstance, { ctx, carriers }: Ser
 
   api.post('/carriers/extract', user, async (req) => {
     if (!ctx.settings.get('oto.refreshToken')) throw new HttpError(400, 'Set the OTO refresh token in Settings → OTO first');
-    const days = Number((req.body as { days?: number })?.days) || undefined;
+    const b = (req.body ?? {}) as { days?: number; full?: boolean; mode?: 'quick' | 'recent' | 'full' };
+    const days = Number(b.days) || undefined;
     try {
-      const r = await carriers.extract(days, req.user!.username);
-      return { ok: true, message: `Fetched ${r.orders} orders and ${r.events} new status events in ${Math.round(r.durationMs / 1000)}s`, details: { ...r } } satisfies TestResult;
+      const r = b.mode && ['quick', 'recent', 'full'].includes(b.mode) ? await carriers.extractMode(b.mode, req.user!.username) : await carriers.extract(days, req.user!.username, !!b.full);
+      const per = (r.perCompany ?? []).slice(0, 6).map((c) => `${c.company} ${c.orders}`).join(' · ');
+      return {
+        ok: true,
+        message: `Fetched ${r.orders} orders and ${r.events} new status events in ${Math.round(r.durationMs / 1000)}s (${r.skipped ?? 0} unchanged skipped)${per ? ` — ${per}` : ''}`,
+        details: { orders: r.orders, open: r.openOrders ?? 0, skipped: r.skipped ?? 0, historyRequests: r.historyRequests, events: r.events },
+        perCompany: r.perCompany ?? [],
+      };
     } catch (e) {
       return { ok: false, message: errorMessage(e) } satisfies TestResult;
     }

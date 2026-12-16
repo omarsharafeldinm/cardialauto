@@ -598,9 +598,9 @@ function RunHistory() {
 /* ------------------------------------------------------------------ settings */
 
 const KEYS = [
-  'carrier.enabled', 'carrier.time', 'carrier.days', 'carrier.slaHours', 'carrier.cutoff', 'carrier.lookbackDays', 'carrier.trendDays', 'carrier.sendExternal',
+  'carrier.enabled', 'carrier.time', 'carrier.fullFetchEnabled', 'carrier.fullFetchTime', 'carrier.fullFetchDays', 'carrier.days', 'carrier.slaHours', 'carrier.cutoff', 'carrier.lookbackDays', 'carrier.trendDays', 'carrier.sendExternal',
   'carrier.sendInternal', 'carrier.internalEmails', 'carrier.attachExcel', 'carrier.attachPdf', 'carrier.emailSubject', 'carrier.internalSubject',
-  'carrier.awaitingStatuses', 'carrier.collectedStatuses', 'carrier.canceledStatuses', 'carrier.retentionDays',
+  'carrier.awaitingStatuses', 'carrier.openStatuses', 'carrier.collectedStatuses', 'carrier.canceledStatuses', 'carrier.retentionDays',
 ] as const;
 
 function Row({ children }: { children: ReactNode }) {
@@ -651,9 +651,18 @@ function CarrierSettings() {
             </div>
           </div>
           <Row>
-            <Field label={t('Days of orders extracted daily', 'أيام الطلبات المستخرجة يومياً')}><Input type="number" min={1} max={60} value={form.value('carrier.lookbackDays')} onChange={(e) => form.set('carrier.lookbackDays', Number(e.target.value))} /></Field>
+            <Field label={t('Days of changed orders extracted (+ all open orders)', 'أيام الطلبات المتغيرة المستخرجة (+ كل الطلبات المفتوحة)')}><Input type="number" min={1} max={60} value={form.value('carrier.lookbackDays')} onChange={(e) => form.set('carrier.lookbackDays', Number(e.target.value))} /></Field>
             <Field label={t('Days in the trend', 'أيام الاتجاه')}><Input type="number" min={2} max={31} value={form.value('carrier.trendDays')} onChange={(e) => form.set('carrier.trendDays', Number(e.target.value))} /></Field>
             <Field label={t('Keep data (days)', 'الاحتفاظ بالبيانات (أيام)')}><Input type="number" min={14} value={form.value('carrier.retentionDays')} onChange={(e) => form.set('carrier.retentionDays', Number(e.target.value))} /></Field>
+          </Row>
+        </div>
+      </Card>
+      <Card title={t('Automatic full fetch', 'الجلب الكامل التلقائي')} description={t('Every day at this time the app fetches every order of the period again with its complete status history, so the data is complete before the daily report.', 'يومياً في هذا الوقت يجلب التطبيق كل طلبات الفترة من جديد مع سجل حالاتها كاملاً، لتكون البيانات مكتملة قبل التقرير اليومي.')}>
+        <div className="space-y-5">
+          <Switch checked={form.value('carrier.fullFetchEnabled')} onChange={(v) => form.set('carrier.fullFetchEnabled', v)} label={t('Fetch everything automatically every day', 'جلب كل شيء تلقائياً كل يوم')} />
+          <Row>
+            <Field label={t('Time (Riyadh)', 'الوقت (الرياض)')}><Input type="time" value={form.value('carrier.fullFetchTime')} onChange={(e) => form.set('carrier.fullFetchTime', e.target.value)} data-testid="full-fetch-time" /></Field>
+            <Field label={t('Days fetched', 'الأيام المجلوبة')} hint={t('Plus every open order, whatever its date.', 'بالإضافة إلى كل الطلبات المفتوحة مهما كان تاريخها.')}><Input type="number" min={1} max={60} value={form.value('carrier.fullFetchDays')} onChange={(e) => form.set('carrier.fullFetchDays', Number(e.target.value))} /></Field>
           </Row>
         </div>
       </Card>
@@ -677,6 +686,7 @@ function CarrierSettings() {
       <Card title={t('Status rules', 'قواعد الحالات')} description={t('Confirmed against the live OTO history. Change only if OTO adds statuses.', 'مطابقة لسجل OTO الفعلي. غيّرها فقط إذا أضافت OTO حالات.')}>
         <div className="space-y-6">
           <StatusPicker value={form.value('carrier.awaitingStatuses')} onChange={(v) => form.set('carrier.awaitingStatuses', v)} label={t('Awaiting pickup', 'بانتظار الاستلام')} description={t('The shipment exists and waits for the driver.', 'الشحنة منشأة وتنتظر المندوب.')} />
+          <StatusPicker value={form.value('carrier.openStatuses')} onChange={(v) => form.set('carrier.openStatuses', v)} label={t('Open orders (always extracted)', 'الطلبات المفتوحة (تُستخرج دائماً)')} description={t('Every order in one of these statuses is fetched on each extraction, whatever its date.', 'كل طلب في إحدى هذه الحالات يُستخرج في كل مرة مهما كان تاريخه.')} />
           <StatusPicker value={form.value('carrier.collectedStatuses')} onChange={(v) => form.set('carrier.collectedStatuses', v)} label={t('Collected', 'تم الاستلام')} description={t('The first of these after the shipment was created is the collection time.', 'أول حالة من هذه بعد إنشاء الشحنة هي وقت الاستلام.')} />
           <StatusPicker value={form.value('carrier.canceledStatuses')} onChange={(v) => form.set('carrier.canceledStatuses', v)} label={t('Cancelled', 'ملغاة')} description={t('Not counted as waiting.', 'لا تُحسب منتظرة.')} />
         </div>
