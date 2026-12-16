@@ -239,7 +239,11 @@ function numCell(value: number, cls: string, pills: boolean): string {
 
 function page(t: TemplateDef, opts: TemplateOptions, colors: ReportColors, inner: string): string {
   const { css, family } = fontFaceCss(opts.fontId);
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>${css}\n${t.css(colors, family)}\n#report.bold,#report.bold *{font-weight:700!important}</style></head>
+  // Bold mode also draws the table's inner lines thicker and darker (the classic grid is already 4px).
+  const line = `color-mix(in srgb, ${colors.border} 35%, ${colors.text})`;
+  const boldCss = `#report.bold,#report.bold *{font-weight:700!important}` +
+    (t.id === 'classic' ? '' : `\n#report.bold th,#report.bold td{border:2.5px solid ${line}!important}`);
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>${css}\n${t.css(colors, family)}\n${boldCss}</style></head>
 <body><div id="report"${opts.boldText ? ' class="bold"' : ''} style="width:${t.width}px">${inner}</div></body></html>`;
 }
 
