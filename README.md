@@ -45,3 +45,26 @@ npm run dev         # API :8080 and UI :5173
 npm test            # unit and integration tests
 npm run test:e2e    # browser tests
 ```
+
+## Delivery company pickup reports (daily, Excel + e-mail)
+
+Every day at **08:30 Riyadh** (Delivery reports → Daily schedule & rules), the app:
+
+1. Extracts all OTO orders and their full status history.
+2. Analyses the previous day for each delivery company. This covers:
+   - Shipments awaiting pickup and how old they are.
+   - Time from shipment creation to collection, against the target.
+   - **Partial collections**: the driver came but a store didn't hand over every ready shipment.
+   - Missed stores.
+   - A 7-day trend and a grade.
+3. Compares the result with the previous report, both per store and per shipment. Rows are coloured green (better or collected), yellow (unchanged or waiting) or red (worse or over target).
+4. E-mails, through Brevo:
+   - each company its own **external** report;
+   - the Cardial team the **internal** report, with every company, supervisors and regions;
+   - every saved layout that is marked "daily".
+
+Setup:
+
+- **Settings → E-mail (Brevo).** Enter an API key (`xkeysib-…`) and a sender address that is verified in Brevo. Click *Test connection*, then *Send test*.
+- **Delivery companies.** Run *Extract orders & history now*, then add each company's report e-mails. You can merge OTO accounts here (for example AJEX CA with AJEX AMN).
+- **Delivery reports → Excel builder.** Choose sheets and columns, their order and names, the sections and your notes. Then download, send, or *Save as layout* with e-mails and *daily* turned on.

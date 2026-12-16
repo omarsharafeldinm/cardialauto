@@ -148,7 +148,7 @@ test('branches: search, edit and CSV export', async () => {
 });
 
 test('Brevo e-mail settings: test connection and send a test e-mail', async () => {
-  await page.goto('/settings?tab=brevo');
+  await page.goto('/settings?tab=email');
   await page.locator('#brevo-key').fill('xkeysib-mock-key');
   await page.locator('#brevo-url').fill('http://127.0.0.1:4030/v3');
   await page.locator('#brevo-sender').fill('reports@cardial.test');
@@ -208,7 +208,7 @@ test('delivery report builder: preview, columns, download, send, save layout, hi
 
   // internal report shows supervisors and the company column
   await page.getByTestId('audience-internal').click();
-  await expect(frame.locator('body')).toContainText(/All delivery companies|كل شركات الشحن|Sahab/, { timeout: 30_000 });
+  await expect(frame.locator('body')).toContainText(/المشرف|Supervisor/, { timeout: 30_000 });
 
   await page.getByTestId('save-layout').click();
   await page.locator('input[name="layout-name"]').fill('Ops daily sheet');
