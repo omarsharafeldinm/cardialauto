@@ -12,6 +12,7 @@ interface MockEvent {
   date: string; // 'yyyy-MM-dd HH:mm:ss' UTC
   status: string;
   description: string;
+  deliveryCompany?: string;
 }
 
 interface MockOrder {
@@ -23,6 +24,7 @@ interface MockOrder {
   orderDate: string;
   modifiedDate: string;
   history: MockEvent[];
+  [k: string]: unknown;
 }
 
 const BRANCHES = [
@@ -70,8 +72,78 @@ export function demoOrders(now = DateTime.utc()): MockOrder[] {
   ];
 }
 
+/**
+ * Shipments for the delivery-company reports, relative to yesterday in Riyadh:
+ *  - Sahab at Atiaf 110: 5 ready, the driver collected 4 → partial collection (1 left behind)
+ *  - Sahab at Hayat 144: 2 shipments from two days ago, never collected → missed pickup, over target
+ *  - AJEX (CA) at Jaw 45: 3 created and all collected → full
+ *  - Naqel at HO 3: 1 collected (only a hub scan, so the time is inferred), 1 created after the cut-off
+ */
+export function carrierDemoOrders(now = DateTime.utc()): MockOrder[] {
+  const yd = now.setZone('Asia/Riyadh').minus({ days: 1 }).startOf('day');
+  const at = (d: DateTime) => fmt(d);
+  const [hayat, jaw, atiaf, ho] = BRANCHES;
+  const carriers = {
+    sahab: { name: 'Sahab', dc: 'sahabLogistics' },
+    ajex: { name: 'AJEX ( CA )', dc: 'ajex' },
+    naqel: { name: '( Naqel ( SA', dc: 'naqel' },
+  };
+  let n = 100;
+  const mk = (
+    branch: (typeof BRANCHES)[number],
+    carrier: (typeof carriers)[keyof typeof carriers],
+    created: DateTime,
+    picked: DateTime | null,
+    opts: { pickStatus?: string; delivered?: DateTime } = {},
+  ): MockOrder => {
+    n++;
+    const history: MockEvent[] = [
+      { date: at(created.minus({ hours: 2 })), status: 'new', description: 'Order Created' },
+      { date: at(created.minus({ hours: 2 }).plus({ minutes: 1 })), status: 'branchAssigned', description: `Order Assigned to ${branch.name} by OTO Order Automation` },
+      { date: at(created), status: 'shipmentCreated', description: 'Shipment created', deliveryCompany: carrier.dc },
+      { date: at(created.plus({ seconds: 1 })), status: 'searchingDriver', description: 'Shipment created automatically', deliveryCompany: carrier.dc },
+    ];
+    if (picked) history.push({ date: at(picked), status: opts.pickStatus ?? 'pickedUp', description: 'Received from store', deliveryCompany: carrier.dc });
+    if (opts.delivered) history.push({ date: at(opts.delivered), status: 'delivered', description: 'Delivered', deliveryCompany: carrier.dc });
+    const last = history[history.length - 1];
+    return {
+      orderId: `SHIP-${n}`,
+      id: 9500 + n,
+      status: last.status,
+      pickupLocationCode: branch.code,
+      pickupLocation: branch.name,
+      orderDate: history[0].date,
+      modifiedDate: last.date,
+      history,
+      deliveryName: carrier.name,
+      shipmentNumber: `SN${70000 + n}`,
+      shipmentCreationDate: at(created),
+      trackingURL: `https://track.example.com/${70000 + n}`,
+      deliveryCompanyServiceType: 'EXPRESS',
+      grandTotal: 199 + n,
+      paymentMethod: 'credit_card',
+      destinationCity: 'Riyadh',
+      packageCount: 1,
+    };
+  };
+  const h = (d: DateTime, hour: number, minute = 0) => d.set({ hour, minute });
+  return [
+    // Atiaf 110 (Sahab): 5 ready, 4 collected at 14:00, 1 left behind.
+    ...[9, 9, 10, 10].map((hr, i) => mk(atiaf, carriers.sahab, h(yd, hr, i * 5), h(yd, 14), i < 2 ? { delivered: h(yd, 19) } : {})),
+    mk(atiaf, carriers.sahab, h(yd, 11), null),
+    // Hayat 144 (Sahab): two shipments from two days ago, never collected.
+    mk(hayat, carriers.sahab, h(yd.minus({ days: 1 }), 10), null),
+    mk(hayat, carriers.sahab, h(yd.minus({ days: 1 }), 12), null),
+    // Jaw 45 (AJEX): 3 created, all collected.
+    ...[8, 8, 9].map((hr, i) => mk(jaw, carriers.ajex, h(yd, hr, i * 10), h(yd, 13), i === 0 ? { delivered: h(yd, 20) } : {})),
+    // HO 3 (Naqel): collected (hub scan only) + one created after the 16:00 cut-off.
+    mk(ho, carriers.naqel, h(yd, 10), h(yd, 20), { pickStatus: 'arrivedTerminal' }),
+    mk(ho, carriers.naqel, h(yd, 18), null),
+  ];
+}
+
 export function createOtoMock(initial: Partial<OtoMockState> = {}) {
-  const state: OtoMockState = { orders: demoOrders(), webhooks: [], requests: [], failAuth: false, ...initial };
+  const state: OtoMockState = { orders: [...demoOrders(), ...carrierDemoOrders()], webhooks: [], requests: [], failAuth: false, ...initial };
   let webhookSeq = 1;
 
   const server = http.createServer(async (req, res) => {
@@ -114,7 +186,7 @@ export function createOtoMock(initial: Partial<OtoMockState> = {}) {
       const ids: string[] = body.orderIds ?? [];
       const items = state.orders
         .filter((o) => ids.includes(o.orderId))
-        .map((o) => ({ orderId: o.orderId, otoId: String(o.id), status: o.status, branchName: o.pickupLocation, history: [...o.history].reverse() }));
+        .map((o) => ({ orderId: o.orderId, otoId: String(o.id), status: o.status, branchName: o.pickupLocation, deliveryCompany: o.deliveryName ?? '', history: [...o.history].reverse() }));
       if (!items.length) return send(409, { success: false, otoErrorMessage: 'No orders found' });
       return send(200, { success: true, items });
     }

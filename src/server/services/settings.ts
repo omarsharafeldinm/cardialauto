@@ -1,5 +1,6 @@
 import type { DB } from '../db/database.js';
 import { SecretBox } from '../lib/crypto.js';
+import { normalizeDesign } from '../../shared/carrier.js';
 import {
   DEFAULT_SETTINGS,
   SECRET_KEYS,
@@ -99,7 +100,13 @@ function validateSetting(key: SettingKey, value: unknown): unknown {
     if (key === 'report.summaryPosition' && !['first', 'last', 'none'].includes(value as string)) fail('expected first, last or none');
     if (key === 'general.defaultLanguage' && !['ar', 'en'].includes(value as string)) fail('expected ar or en');
     const v = (value as string).trim();
-    if (/(activeFrom|activeTo|WindowStart)$/.test(key) && !/^([01]?\d|2[0-4]):[0-5]\d$/.test(v)) fail('expected HH:mm');
+    if (/(activeFrom|activeTo|WindowStart|carrier\.time|carrier\.cutoff)$/.test(key) && !/^([01]?\d|2[0-4]):[0-5]\d$/.test(v)) fail('expected HH:mm');
+    if (/(senderEmail|replyTo)$/.test(key) && v && !EMAIL.test(v)) fail('expected an e-mail address');
+    if (/(internalEmails|defaultCc)$/.test(key)) {
+      const bad = splitEmails(v).filter((e) => !EMAIL.test(e));
+      if (bad.length) fail(`not an e-mail address: ${bad.join(', ')}`);
+      return splitEmails(v).join(', ');
+    }
     if (/baseUrl$|publicBaseUrl$/.test(key) && v && !/^https?:\/\/\S+$/.test(v)) fail('expected an http(s) URL');
     if (key === 'general.timezone' || key === 'oto.historyTimezone') {
       try {
@@ -119,12 +126,22 @@ function validateSetting(key: SettingKey, value: unknown): unknown {
         return { from: String(h.from), to: String(h.to) };
       });
     }
+    if (key === 'carrier.days' && (value as unknown[]).some((d) => !Number.isInteger(d) || (d as number) < 0 || (d as number) > 6)) fail('days must be 0-6');
     if (key === 'schedule.days' && (value as unknown[]).some((d) => !Number.isInteger(d) || (d as number) < 0 || (d as number) > 6)) fail('days must be 0-6');
     return value;
   }
   if (typeof def === 'object') {
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail('expected an object');
+    if (key === 'carrier.externalDesign' || key === 'carrier.internalDesign') return normalizeDesign(value as never, key === 'carrier.internalDesign' ? 'internal' : 'external');
     return value;
   }
   return value;
+}
+
+export const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+/** "a@x.com; b@y.com\nc@z.com" → ["a@x.com", "b@y.com", "c@z.com"] (deduplicated). */
+export function splitEmails(v: unknown): string[] {
+  const list = Array.isArray(v) ? v.map(String) : String(v ?? '').split(/[\s,;]+/);
+  return [...new Set(list.map((e) => e.trim()).filter(Boolean))];
 }

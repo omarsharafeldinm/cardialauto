@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bell, CloudDownload, Database, Download, KeyRound, Link2, ListChecks, QrCode, RefreshCw, RotateCcw, Save, Send, Settings as Cog, Smartphone, Trash2, Webhook, Wifi, X } from 'lucide-react';
+import { Bell, CloudDownload, Database, Download, KeyRound, Link2, ListChecks, Mail, QrCode, RefreshCw, RotateCcw, Save, Send, Settings as Cog, Smartphone, Trash2, Webhook, Wifi, X } from 'lucide-react';
 import type { TestResult } from '@shared/types';
 import type { SettingKey } from '@shared/settings';
 import { api } from '../lib/api';
@@ -9,7 +9,7 @@ import { useI18n } from '../lib/i18n';
 import { useMeta, useSettingsForm, useTest } from '../lib/hooks';
 import { Badge, Button, Card, Field, IconButton, Input, Loading, PageHeader, ResultBox, SecretInput, Select, Switch, Tabs } from '../components/ui';
 
-type Tab = 'oto' | 'whatsapp' | 'metrics' | 'general' | 'alerts';
+type Tab = 'oto' | 'whatsapp' | 'email' | 'metrics' | 'general' | 'alerts';
 
 export function SettingsPage() {
   const { t } = useI18n();
@@ -24,6 +24,7 @@ export function SettingsPage() {
         tabs={[
           { id: 'oto', label: 'OTO', icon: <CloudDownload className="size-4" /> },
           { id: 'whatsapp', label: t('WhatsApp (GOWA)', 'واتساب (GOWA)'), icon: <Smartphone className="size-4" /> },
+          { id: 'email', label: t('E-mail (Brevo)', 'البريد (Brevo)'), icon: <Mail className="size-4" /> },
           { id: 'metrics', label: t('Counting rules', 'قواعد الاحتساب'), icon: <ListChecks className="size-4" /> },
           { id: 'general', label: t('General', 'عام'), icon: <Cog className="size-4" /> },
           { id: 'alerts', label: t('Alerts & backup', 'التنبيهات والنسخ'), icon: <Bell className="size-4" /> },
@@ -31,6 +32,7 @@ export function SettingsPage() {
       />
       {tab === 'oto' && <OtoTab />}
       {tab === 'whatsapp' && <WhatsAppTab />}
+      {tab === 'email' && <BrevoTab />}
       {tab === 'metrics' && <MetricsTab />}
       {tab === 'general' && <GeneralTab />}
       {tab === 'alerts' && <AlertsTab />}
@@ -290,7 +292,7 @@ function WhatsAppTab() {
 
 const METRIC_KEYS = ['metrics.atBranchStatuses', 'metrics.completedStatuses', 'metrics.rejectedStatuses', 'metrics.completedWindowStart', 'metrics.rejectedWindowStart'] as const;
 
-function StatusPicker({ value, onChange, label, description }: { value: string[]; onChange: (v: string[]) => void; label: ReactNode; description: ReactNode }) {
+export function StatusPicker({ value, onChange, label, description }: { value: string[]; onChange: (v: string[]) => void; label: ReactNode; description: ReactNode }) {
   const { t } = useI18n();
   const { data: meta } = useMeta();
   const [adding, setAdding] = useState('');
@@ -392,6 +394,64 @@ function AlertsTab() {
         <a href="/api/backup" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50">
           <Download className="size-4" /> {t('Download backup', 'تنزيل نسخة احتياطية')}
         </a>
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Brevo e-mail */
+
+const BREVO_KEYS = ['brevo.apiKey', 'brevo.baseUrl', 'brevo.senderEmail', 'brevo.senderName', 'brevo.replyTo', 'brevo.defaultCc'] as const;
+
+function BrevoTab() {
+  const { t } = useI18n();
+  const form = useSettingsForm(BREVO_KEYS);
+  const [to, setTo] = useState('');
+  const test = useTest(() => api.post<TestResult>('/integrations/brevo/test', { apiKey: form.value('brevo.apiKey'), baseUrl: form.value('brevo.baseUrl') }));
+  const sendTest = useTest(() => api.post<TestResult>('/integrations/brevo/send-test', { to }));
+  if (form.loading) return <Loading />;
+  const key = form.secret('brevo.apiKey');
+  return (
+    <div className="space-y-6">
+      <Card
+        title={t('Brevo connection', 'ربط Brevo')}
+        description={t('Daily delivery-company reports are e-mailed through Brevo. Create an API key in Brevo → SMTP & API → API keys, and use a verified sender address.', 'تُرسل تقارير شركات الشحن اليومية عبر Brevo. أنشئ مفتاح API من Brevo ← SMTP & API ← API keys، واستخدم بريد مرسل موثّق.')}
+        actions={<Badge tone={key.isSet ? 'green' : 'amber'}>{key.isSet ? t('Key saved', 'المفتاح محفوظ') : t('Not set', 'غير مضبوط')}</Badge>}
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label={t('API key', 'مفتاح API')} htmlFor="brevo-key" hint={t('Starts with xkeysib-. Stored encrypted.', 'يبدأ بـ xkeysib-. يُحفظ مشفراً.')}>
+            <SecretInput id="brevo-key" value={form.value('brevo.apiKey')} onChange={(v) => form.set('brevo.apiKey', v)} isSet={key.isSet} hint={key.hint} placeholder="xkeysib-…" />
+          </Field>
+          <Field label={t('API URL', 'رابط API')}>
+            <Input id="brevo-url" className="ltr" value={form.value('brevo.baseUrl')} onChange={(e) => form.set('brevo.baseUrl', e.target.value)} />
+          </Field>
+          <Field label={t('Sender e-mail', 'بريد المرسل')} hint={t('Must be a verified sender or domain in Brevo.', 'يجب أن يكون مرسلاً أو نطاقاً موثّقاً في Brevo.')}>
+            <Input id="brevo-sender" type="email" className="ltr" value={form.value('brevo.senderEmail')} onChange={(e) => form.set('brevo.senderEmail', e.target.value)} placeholder="reports@cardial.sa" />
+          </Field>
+          <Field label={t('Sender name', 'اسم المرسل')}>
+            <Input id="brevo-name" value={form.value('brevo.senderName')} onChange={(e) => form.set('brevo.senderName', e.target.value)} />
+          </Field>
+          <Field label={t('Reply-to (optional)', 'الرد إلى (اختياري)')}>
+            <Input id="brevo-reply" type="email" className="ltr" value={form.value('brevo.replyTo')} onChange={(e) => form.set('brevo.replyTo', e.target.value)} placeholder="scm@cardial.sa" />
+          </Field>
+          <Field label={t('Always CC (optional)', 'نسخة دائمة (اختياري)')} hint={t('Added to every delivery-company report. Separate with commas.', 'تُضاف لكل تقرير شركة شحن. افصل بفاصلة.')}>
+            <Input id="brevo-cc" className="ltr" value={form.value('brevo.defaultCc')} onChange={(e) => form.set('brevo.defaultCc', e.target.value)} placeholder="ops@cardial.sa, scm@cardial.sa" />
+          </Field>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Button onClick={() => test.run()} loading={test.running} icon={<Wifi className="size-4" />} data-testid="test-brevo">{t('Test connection', 'اختبار الاتصال')}</Button>
+        </div>
+        <ResultBox result={test.result} className="mt-3" />
+      </Card>
+      <SaveBar form={form} />
+      <Card title={t('Send a test e-mail', 'إرسال بريد تجريبي')} description={t('Save first, then send a test to check the sender and delivery.', 'احفظ أولاً ثم أرسل بريداً تجريبياً للتحقق من المرسل والتسليم.')}>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t('Send to', 'إرسال إلى')} className="min-w-64 flex-1">
+            <Input id="brevo-test-to" type="email" className="ltr" value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@cardial.sa" />
+          </Field>
+          <Button variant="primary" disabled={!to || form.dirty} loading={sendTest.running} onClick={() => sendTest.run()} icon={<Send className="size-4" />} data-testid="brevo-send-test">{t('Send test', 'إرسال تجريبي')}</Button>
+        </div>
+        <ResultBox result={sendTest.result} className="mt-3" />
       </Card>
     </div>
   );

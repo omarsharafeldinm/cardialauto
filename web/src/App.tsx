@@ -19,6 +19,8 @@ import { SettingsPage } from './pages/Settings';
 import { UsersPage } from './pages/Users';
 import { ActivityPage } from './pages/Activity';
 import { AccountPage } from './pages/Account';
+import { CarriersPage } from './pages/Carriers';
+import { CarrierReportsPage } from './pages/CarrierReports';
 
 function AdminOnly({ children }: { children: ReactNode }) {
   return useMe().role === 'admin' ? <>{children}</> : <Navigate to="/" replace />;
@@ -63,6 +65,8 @@ function Shell() {
           <Route index element={<DashboardPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="designer" element={<DesignerPage />} />
+          <Route path="delivery-reports" element={<CarrierReportsPage />} />
+          <Route path="carriers" element={<CarriersPage />} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="supervisors" element={<SupervisorsPage />} />
           <Route path="regions" element={<RegionsPage />} />

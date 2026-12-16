@@ -147,6 +147,92 @@ test('branches: search, edit and CSV export', async () => {
   await shot(page, '10-branches');
 });
 
+test('Brevo e-mail settings: test connection and send a test e-mail', async () => {
+  await page.goto('/settings?tab=brevo');
+  await page.locator('#brevo-key').fill('xkeysib-mock-key');
+  await page.locator('#brevo-url').fill('http://127.0.0.1:4030/v3');
+  await page.locator('#brevo-sender').fill('reports@cardial.test');
+  await page.getByTestId('test-brevo').click();
+  await expect(page.getByTestId('test-result').first()).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('test-result').first()).toContainText('Connected to Brevo');
+  await page.getByTestId('save-settings').click();
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  await page.locator('#brevo-test-to').fill('qa@cardial.test');
+  await page.getByTestId('brevo-send-test').click();
+  await expect(page.getByText(/Test e-mail sent to qa@cardial.test/)).toBeVisible();
+  await shot(page, '12-settings-brevo');
+});
+
+test('delivery companies: extract OTO orders & history, edit a company', async () => {
+  await page.goto('/carriers');
+  await page.getByTestId('extract-now').click();
+  await expect(page.getByText(/Fetched \d+ orders and \d+ new status events/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('company-card').first()).toBeVisible();
+  const sahab = page.getByTestId('company-card').filter({ hasText: 'Sahab' });
+  await sahab.getByRole('button', { name: 'Edit' }).click();
+  await page.locator('textarea[name="emails"]').fill('ops@sahab.test');
+  await page.locator('input[name="nameAr"]').fill('سحاب');
+  await page.getByTestId('save-company').click();
+  await expect(page.getByText('Company saved')).toBeVisible();
+  await expect(sahab).toContainText('ops@sahab.test');
+  await shot(page, '13-carriers');
+});
+
+test('delivery report builder: preview, columns, download, send, save layout, history', async () => {
+  await page.goto('/delivery-reports');
+  const opt = page.getByTestId('company-select').locator('option', { hasText: 'Sahab' });
+  await page.getByTestId('company-select').selectOption((await opt.getAttribute('value'))!);
+  const frame = page.frameLocator('[data-testid="report-preview"]');
+  await expect(frame.locator('body')).toContainText('0110', { timeout: 30_000 });
+  await expect(frame.locator('body')).not.toContainText('Supervisor');
+
+  // add a column to the awaiting sheet and rename it
+  await page.getByTestId('columns-awaiting').click();
+  const add = page.locator('[data-testid^="add-col-"]').first();
+  if (await add.count()) await add.click();
+  await page.getByTestId('sheet-awaiting').locator('input:not([type="checkbox"])').first().fill('Waiting now');
+  await page.getByTestId('report-notes').fill('Store 0110 left a shipment behind — please follow up.');
+  await expect(frame.locator('body')).toContainText('please follow up', { timeout: 30_000 });
+
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-xlsx').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.xlsx$/);
+
+  await page.getByTestId('send-now').click();
+  await page.getByTestId('confirm-yes').click();
+  await expect(page.getByText(/Sent to ops@sahab.test/)).toBeVisible({ timeout: 60_000 });
+
+  await page.getByTestId('test-email').fill('qa@cardial.test');
+  await page.getByTestId('send-test').click();
+  await expect(page.getByText(/Sent to qa@cardial.test/)).toBeVisible({ timeout: 60_000 });
+  await shot(page, '14-delivery-builder');
+
+  // internal report shows supervisors and the company column
+  await page.getByTestId('audience-internal').click();
+  await expect(frame.locator('body')).toContainText(/All delivery companies|كل شركات الشحن|Sahab/, { timeout: 30_000 });
+
+  await page.getByTestId('save-layout').click();
+  await page.locator('input[name="layout-name"]').fill('Ops daily sheet');
+  await page.locator('textarea[name="layout-emails"]').fill('ops@cardial.test');
+  await page.getByTestId('confirm-save-layout').click();
+  await expect(page.getByText('Layout "Ops daily sheet" saved')).toBeVisible();
+
+  await page.goto('/delivery-reports?tab=layouts');
+  await expect(page.getByTestId('layout-card')).toHaveCount(1);
+  await expect(page.getByTestId('layout-card')).toContainText('ops@cardial.test');
+
+  await page.goto('/delivery-reports?tab=history');
+  await expect(page.getByTestId('carrier-run').first()).toBeVisible();
+  const href = await page.getByTestId('carrier-run').first().locator('a').first().getAttribute('href');
+  const file = await page.request.get(href!);
+  expect(file.status()).toBe(200);
+
+  await page.goto('/delivery-reports?tab=settings');
+  await page.getByTestId('internal-emails').fill('scm@cardial.test');
+  await page.getByTestId('save-carrier-settings').click();
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  await shot(page, '15-delivery-settings');
+});
+
 test('admin creates a user; the user cannot open admin pages', async ({ browser }) => {
   await page.goto('/users');
   await page.getByTestId('add-user').click();

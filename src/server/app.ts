@@ -16,6 +16,8 @@ import { integrationRoutes } from './routes/integrations.js';
 import { reportRoutes } from './routes/reports.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { webhookRoutes } from './routes/webhook.js';
+import { carrierRoutes } from './routes/carriers.js';
+import { CarrierService } from './carrier/service.js';
 import type { User } from '../shared/types.js';
 
 export const SESSION_COOKIE = 'cardial_session';
@@ -30,13 +32,15 @@ export interface Services {
   ctx: AppContext;
   reports: ReportService;
   scheduler: Scheduler;
+  carriers: CarrierService;
 }
 
 export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promise<{ app: FastifyInstance; services: Services }> {
   const ctx = new AppContext(env);
   const reports = new ReportService(ctx);
-  const scheduler = new Scheduler(ctx, reports);
-  const services: Services = { ctx, reports, scheduler };
+  const carriers = new CarrierService(ctx);
+  const scheduler = new Scheduler(ctx, reports, carriers);
+  const services: Services = { ctx, reports, scheduler, carriers };
 
   const app = Fastify({
     logger: opts.logger ? { level: env.logLevel } : false,
@@ -64,6 +68,7 @@ export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promi
       await integrationRoutes(api, services);
       await reportRoutes(api, services);
       await dashboardRoutes(api, services);
+      await carrierRoutes(api, services);
     },
     { prefix: '/api' },
   );

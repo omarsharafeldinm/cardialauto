@@ -1,3 +1,5 @@
+import { DEFAULT_EXTERNAL_DESIGN, DEFAULT_INTERNAL_DESIGN, type CarrierDesign } from './carrier.js';
+
 /**
  * Every runtime setting of the app. All of these are editable from the UI and stored in the
  * database; secrets are encrypted at rest and never sent back to the browser in clear text.
@@ -90,11 +92,46 @@ export interface AppSettings {
 
   'alerts.enabled': boolean;
   'alerts.adminJid': string;
+
+  /** Daily delivery-company (carrier) pickup reports. */
+  'carrier.enabled': boolean;
+  'carrier.time': string;
+  'carrier.days': number[];
+  /** Days of modified orders pulled from OTO every morning. */
+  'carrier.lookbackDays': number;
+  'carrier.trendDays': number;
+  'carrier.slaHours': number;
+  /** Shipments created after this time are expected to be collected the next day. */
+  'carrier.cutoff': string;
+  'carrier.awaitingStatuses': string[];
+  'carrier.collectedStatuses': string[];
+  'carrier.canceledStatuses': string[];
+  /** E-mail each delivery company its own (external) report. */
+  'carrier.sendExternal': boolean;
+  /** E-mail Cardial's internal report (all companies) to carrier.internalEmails. */
+  'carrier.sendInternal': boolean;
+  'carrier.attachExcel': boolean;
+  'carrier.attachPdf': boolean;
+  'carrier.emailSubject': string;
+  'carrier.internalSubject': string;
+  /** Internal report recipients (comma-separated e-mails). */
+  'carrier.internalEmails': string;
+  'carrier.externalDesign': CarrierDesign;
+  'carrier.internalDesign': CarrierDesign;
+  'carrier.retentionDays': number;
+
+  'brevo.apiKey': string;
+  'brevo.baseUrl': string;
+  'brevo.senderEmail': string;
+  'brevo.senderName': string;
+  'brevo.replyTo': string;
+  /** Added in CC to every carrier report (comma-separated). */
+  'brevo.defaultCc': string;
 }
 
 export type SettingKey = keyof AppSettings;
 
-export const SECRET_KEYS: SettingKey[] = ['oto.refreshToken', 'oto.webhookSecret', 'oto.webhookAuthKey', 'gowa.password'];
+export const SECRET_KEYS: SettingKey[] = ['oto.refreshToken', 'oto.webhookSecret', 'oto.webhookAuthKey', 'gowa.password', 'brevo.apiKey'];
 
 export const DEFAULT_SETTINGS: AppSettings = {
   'general.appName': 'Cardial SCM Automation',
@@ -167,6 +204,40 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
   'alerts.enabled': true,
   'alerts.adminJid': '',
+
+  'carrier.enabled': true,
+  'carrier.time': '08:30',
+  'carrier.days': [0, 1, 2, 3, 4, 5, 6],
+  'carrier.lookbackDays': 2,
+  'carrier.trendDays': 7,
+  'carrier.slaHours': 24,
+  'carrier.cutoff': '16:00',
+  // Statuses confirmed against the live OTO history: a shipment waits for the driver in
+  // searchingDriver / shipmentCreated, and the first pickedUp (or any later transit status) is
+  // the collection time.
+  'carrier.awaitingStatuses': ['searchingDriver', 'shipmentCreated', 'goingToPickup', 'arrivedPickup', 'pickupAttemted', 'pickupAttempted'],
+  'carrier.collectedStatuses': [
+    'pickedUp', 'arrivedOriginTerminal', 'arrivedTerminal', 'departedTerminal', 'inTransit', 'shipmentInProgress', 'arrivedDestinationTerminal',
+    'arrivedDestination', 'outForDelivery', 'undeliveredAttempt', 'shipmentOnHold', 'heldForPickup', 'delivered', 'returnProcessing', 'returned',
+  ],
+  'carrier.canceledStatuses': ['canceled', 'shipmentCanceled', 'deleted', 'shipmentOnHoldToCancel'],
+  'carrier.sendExternal': true,
+  'carrier.sendInternal': true,
+  'carrier.attachExcel': true,
+  'carrier.attachPdf': false,
+  'carrier.emailSubject': 'تقرير استلام الشحنات — {company} — {date}',
+  'carrier.internalSubject': 'التقرير الداخلي لاستلام الشحنات — {date}',
+  'carrier.internalEmails': '',
+  'carrier.externalDesign': DEFAULT_EXTERNAL_DESIGN,
+  'carrier.internalDesign': DEFAULT_INTERNAL_DESIGN,
+  'carrier.retentionDays': 120,
+
+  'brevo.apiKey': '',
+  'brevo.baseUrl': 'https://api.brevo.com/v3',
+  'brevo.senderEmail': '',
+  'brevo.senderName': 'Cardial SCM',
+  'brevo.replyTo': '',
+  'brevo.defaultCc': '',
 };
 
 export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[];

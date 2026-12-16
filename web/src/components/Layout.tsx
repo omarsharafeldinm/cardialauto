@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Activity, Building2, CalendarClock, FileImage, Globe, KeyRound, LayoutDashboard, LogOut, Map, Menu, MessageCircle, Palette, Settings, ShieldCheck, Users, UserSquare2, X,
+  Activity, Building2, CalendarClock, FileImage, FileSpreadsheet, Truck, Globe, KeyRound, LayoutDashboard, LogOut, Map, Menu, MessageCircle, Palette, Settings, ShieldCheck, Users, UserSquare2, X,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -25,6 +25,7 @@ const NAV: { en: string; ar: string; items: NavItem[] }[] = [
       { to: '/', icon: <LayoutDashboard />, en: 'Dashboard', ar: 'لوحة التحكم' },
       { to: '/reports', icon: <FileImage />, en: 'Reports', ar: 'التقارير' },
       { to: '/designer', icon: <Palette />, en: 'Report designer', ar: 'تصميم التقرير' },
+      { to: '/delivery-reports', icon: <FileSpreadsheet />, en: 'Delivery reports', ar: 'تقارير شركات الشحن' },
     ],
   },
   {
@@ -34,6 +35,7 @@ const NAV: { en: string; ar: string; items: NavItem[] }[] = [
       { to: '/branches', icon: <Building2 />, en: 'Branches', ar: 'الفروع' },
       { to: '/supervisors', icon: <UserSquare2 />, en: 'Supervisors', ar: 'المشرفون' },
       { to: '/regions', icon: <Map />, en: 'Regions', ar: 'الأقاليم' },
+      { to: '/carriers', icon: <Truck />, en: 'Delivery companies', ar: 'شركات الشحن' },
       { to: '/recipients', icon: <MessageCircle />, en: 'Recipients', ar: 'المستلمون' },
     ],
   },

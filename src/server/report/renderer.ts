@@ -53,6 +53,24 @@ export class Renderer {
     }
   }
 
+  /** Render a full HTML document to an A4 PDF (used by the delivery-company reports). */
+  pdf(html: string): Promise<Buffer> {
+    const job = this.queue.then(async () => {
+      const browser = await this.getBrowser();
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        await page.setContent(html, { waitUntil: 'load' });
+        await page.evaluate(() => document.fonts.ready);
+        return await page.pdf({ format: 'A4', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' }, preferCSSPageSize: true });
+      } finally {
+        await context.close();
+      }
+    });
+    this.queue = job.catch(() => undefined);
+    return job;
+  }
+
   async close(): Promise<void> {
     await this.browser?.close().catch(() => undefined);
     this.browser = null;

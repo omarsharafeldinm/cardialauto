@@ -150,6 +150,107 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  /* 2: delivery companies, shipments and their status history, carrier report runs */ `
+  CREATE TABLE delivery_companies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    name_ar TEXT NOT NULL DEFAULT '',
+    aliases TEXT NOT NULL DEFAULT '[]',
+    color TEXT NOT NULL DEFAULT '#1D213B',
+    emails TEXT NOT NULL DEFAULT '[]',
+    cc TEXT NOT NULL DEFAULT '[]',
+    sla_hours REAL,
+    active INTEGER NOT NULL DEFAULT 1,
+    send_email INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE shipments (
+    order_id TEXT PRIMARY KEY,
+    oto_id TEXT NOT NULL DEFAULT '',
+    carrier TEXT NOT NULL DEFAULT '',
+    carrier_alias TEXT NOT NULL DEFAULT '',
+    dc_code TEXT NOT NULL DEFAULT '',
+    service_type TEXT NOT NULL DEFAULT '',
+    shipment_number TEXT NOT NULL DEFAULT '',
+    tracking_url TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    status_at INTEGER,
+    branch_code TEXT NOT NULL DEFAULT '',
+    branch_name TEXT NOT NULL DEFAULT '',
+    order_at INTEGER,
+    assigned_at INTEGER,
+    shipment_at INTEGER,
+    picked_at INTEGER,
+    picked_inferred INTEGER NOT NULL DEFAULT 0,
+    out_for_delivery_at INTEGER,
+    delivered_at INTEGER,
+    canceled_at INTEGER,
+    pickup_attempts INTEGER NOT NULL DEFAULT 0,
+    amount REAL NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    packages INTEGER NOT NULL DEFAULT 1,
+    has_history INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_shipments_alias ON shipments(carrier_alias, shipment_at);
+  CREATE INDEX idx_shipments_picked ON shipments(picked_at);
+
+  CREATE TABLE shipment_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    dc TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    UNIQUE(order_id, at, status, description)
+  );
+  CREATE INDEX idx_shipment_events_order ON shipment_events(order_id, at);
+
+  CREATE TABLE carrier_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_date TEXT NOT NULL,
+    trigger TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT NOT NULL DEFAULT '',
+    extract_json TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    finished_at TEXT
+  );
+
+  CREATE TABLE carrier_run_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL REFERENCES carrier_runs(id) ON DELETE CASCADE,
+    audience TEXT NOT NULL DEFAULT 'external',
+    profile_id INTEGER,
+    company_id INTEGER,
+    company_name TEXT NOT NULL,
+    status TEXT NOT NULL,
+    email_to TEXT NOT NULL DEFAULT '[]',
+    message_id TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    files TEXT NOT NULL DEFAULT '[]',
+    kpis_json TEXT
+  );
+  CREATE INDEX idx_carrier_items_run ON carrier_run_items(run_id);
+
+  CREATE TABLE carrier_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    audience TEXT NOT NULL DEFAULT 'internal',
+    company_ids TEXT NOT NULL DEFAULT '[]',
+    design TEXT NOT NULL,
+    emails TEXT NOT NULL DEFAULT '[]',
+    daily INTEGER NOT NULL DEFAULT 1,
+    per_company INTEGER NOT NULL DEFAULT 0,
+    subject TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    last_sent_at TEXT
+  );
+  `,
 ];
 
 export function openDatabase(file: string): DB {

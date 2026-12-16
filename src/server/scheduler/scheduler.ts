@@ -2,6 +2,7 @@ import { Cron } from 'croner';
 import { DateTime } from 'luxon';
 import type { AppContext } from '../context.js';
 import type { ReportService } from '../report/service.js';
+import type { CarrierService } from '../carrier/service.js';
 import { reconcile, type ReconcileResult } from '../ingest/reconciler.js';
 import { LocationResolver } from '../ingest/locationResolver.js';
 import { getState, setState } from '../db/database.js';
@@ -28,6 +29,7 @@ export class Scheduler {
   constructor(
     private ctx: AppContext,
     private reports: ReportService,
+    private carriers?: CarrierService,
   ) {}
 
   rules(): ScheduleRules {
@@ -88,7 +90,15 @@ export class Scheduler {
         }
       }
 
-      // 3) Daily maintenance at 03:00 local time.
+      // 3) Daily delivery-company reports (08:30 by default). Runs in the background so the
+      //    hourly reports are never held up; marked done first so a failure is not retried
+      //    every minute (the run is listed with its error and can be re-run by hand).
+      if (this.carriers && this.otoReady() && this.carriers.due(now) && !this.carriers.isRunning()) {
+        this.carriers.markDone(now);
+        void this.carriers.run({ trigger: 'schedule', extract: true, send: true, profiles: true }).catch(() => undefined);
+      }
+
+      // 4) Daily maintenance at 03:00 local time.
       const today = now.toFormat('yyyy-MM-dd');
       if (now.hour >= 3 && getState<string>(this.ctx.db, 'maintenance.lastDay', '') !== today) {
         setState(this.ctx.db, 'maintenance.lastDay', today);
@@ -153,6 +163,7 @@ export class Scheduler {
     try {
       if (this.otoReady()) await this.syncBranches().catch(() => undefined);
       this.reports.prune();
+      this.carriers?.prune();
       this.ctx.store.prune(Date.now() - 14 * 86400_000);
       this.ctx.activity.prune(90);
       this.ctx.users.pruneSessions();
