@@ -14,6 +14,8 @@ export interface TemplateOptions {
   footerText: string;
   labels: ReportLabels;
   colors: Partial<ReportColors>;
+  /** Make every text in the image bold. */
+  boldText?: boolean;
 }
 
 interface TemplateDef extends TemplateInfo {
@@ -41,6 +43,28 @@ td,th{text-align:center;vertical-align:middle}
 .empty{padding:48px 0;text-align:center;font-size:22px;opacity:.7}
 .footer{margin-top:14px;font-size:14px;opacity:.6;display:flex;justify-content:space-between;padding:0 6px}
 `;
+
+const cardialCss = (c: ReportColors, f: string) => `${base(c, f)}
+      #report{padding:0 0 26px}
+      .band{background:${c.headerBg};color:#fff;padding:26px 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:6px solid ${c.accent}}
+      .band .logo{height:30px}
+      .band .mark{height:46px;margin-inline-start:14px}
+      .band h1{font-size:30px;font-weight:700}
+      .band .sub{font-size:16px;color:${c.accent};margin-top:4px;font-weight:500}
+      .body{padding:26px 34px 0}
+      .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+      .kpi{background:#fff;border-radius:14px;padding:16px 20px;border:1px solid ${c.border};border-top:4px solid var(--k)}
+      .kpi .v{font-size:34px;font-weight:700;color:var(--k)}
+      .kpi .l{font-size:15px;opacity:.75}
+      .card{background:#fff;border-radius:16px;overflow:hidden;border:1px solid ${c.border};box-shadow:0 6px 18px rgba(29,33,59,.06)}
+      th{background:#F0EBDF;color:${c.headerBg};font-size:17px;font-weight:700;height:56px;border-bottom:2px solid ${c.accent}}
+      td{height:56px;font-size:19px;border-bottom:1px solid ${c.border}}
+      tr:nth-child(even) td{background:#FAFAFD}
+      td.sup{background:#fff!important;font-weight:500;border-inline-start:1px solid ${c.border}}
+      tr.total td{background:${c.totalBg};color:#fff;font-weight:700;border:none}
+      tr.total .num{color:#fff}
+      .num{font-size:22px}
+      .footer{padding:0 40px}`;
 
 export const TEMPLATES: TemplateDef[] = [
   {
@@ -83,27 +107,27 @@ export const TEMPLATES: TemplateDef[] = [
       headerBg: '#1D213B', headerText: '#FFFFFF', atBranch: '#1D213B', completed: '#1B7A4B', rejected: '#C0392B',
       totalBg: '#1D213B', border: '#E4E6EF', pageBg: '#F4F5FA', text: '#1D213B', accent: '#B99755',
     },
-    css: (c, f) => `${base(c, f)}
-      #report{padding:0 0 26px}
-      .band{background:${c.headerBg};color:#fff;padding:26px 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:6px solid ${c.accent}}
-      .band .logo{height:30px}
-      .band .mark{height:46px;margin-inline-start:14px}
-      .band h1{font-size:30px;font-weight:700}
-      .band .sub{font-size:16px;color:${c.accent};margin-top:4px;font-weight:500}
-      .body{padding:26px 34px 0}
-      .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
-      .kpi{background:#fff;border-radius:14px;padding:16px 20px;border:1px solid ${c.border};border-top:4px solid var(--k)}
-      .kpi .v{font-size:34px;font-weight:700;color:var(--k)}
-      .kpi .l{font-size:15px;opacity:.75}
-      .card{background:#fff;border-radius:16px;overflow:hidden;border:1px solid ${c.border};box-shadow:0 6px 18px rgba(29,33,59,.06)}
-      th{background:#F0EBDF;color:${c.headerBg};font-size:17px;font-weight:700;height:56px;border-bottom:2px solid ${c.accent}}
-      td{height:56px;font-size:19px;border-bottom:1px solid ${c.border}}
-      tr:nth-child(even) td{background:#FAFAFD}
-      td.sup{background:#fff!important;font-weight:500;border-inline-start:1px solid ${c.border}}
-      tr.total td{background:${c.totalBg};color:#fff;font-weight:700;border:none}
-      tr.total .num{color:#fff}
-      .num{font-size:22px}
-      .footer{padding:0 40px}`,
+    css: (c, f) => cardialCss(c, f),
+  },
+  {
+    id: 'cardial-pills',
+    name: 'Cardial Pills',
+    nameAr: 'كارديال بالدوائر',
+    description: 'The Cardial Brand layout with numbers in grey, green and red pills.',
+    width: 1080,
+    mergeSupervisor: true,
+    kpis: true,
+    pills: true,
+    brandBand: true,
+    logo: 'wordmark-white',
+    colors: {
+      headerBg: '#1D213B', headerText: '#FFFFFF', atBranch: '#1D213B', completed: '#15803D', rejected: '#DC2626',
+      totalBg: '#1D213B', border: '#E4E6EF', pageBg: '#F4F5FA', text: '#1D213B', accent: '#B99755',
+    },
+    css: (c, f) => `${cardialCss(c, f)}
+      .pill{display:inline-block;min-width:46px;padding:5px 14px;border-radius:999px;font-size:20px;font-weight:700;line-height:1.35}
+      .pill.c-at{background:#E2E8F0}.pill.c-done{background:#DCFCE7}.pill.c-rej{background:#FEE2E2}
+      tr.total .pill{background:rgba(255,255,255,.14);color:#fff}`,
   },
   {
     id: 'modern',
@@ -215,8 +239,8 @@ function numCell(value: number, cls: string, pills: boolean): string {
 
 function page(t: TemplateDef, opts: TemplateOptions, colors: ReportColors, inner: string): string {
   const { css, family } = fontFaceCss(opts.fontId);
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>${css}\n${t.css(colors, family)}</style></head>
-<body><div id="report" style="width:${t.width}px">${inner}</div></body></html>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>${css}\n${t.css(colors, family)}\n#report.bold,#report.bold *{font-weight:700!important}</style></head>
+<body><div id="report"${opts.boldText ? ' class="bold"' : ''} style="width:${t.width}px">${inner}</div></body></html>`;
 }
 
 function header(t: TemplateDef, opts: TemplateOptions, colors: ReportColors, title: string, sub: string): string {

@@ -104,6 +104,7 @@ export class ReportService {
       fontId: s['report.font'],
       showLogo: s['report.showLogo'],
       showSupervisor: s['report.showSupervisor'],
+      boldText: s['report.boldText'],
       emptyMessage: s['report.emptyMessage'],
       summaryTitle: s['report.summaryTitle'],
       regionTitle: s['report.regionTitle'],

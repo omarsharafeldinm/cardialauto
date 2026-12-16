@@ -73,6 +73,8 @@ export interface AppSettings {
   'report.hideZeroRows': boolean;
   'report.showLogo': boolean;
   'report.showSupervisor': boolean;
+  /** Render every text in the report images in bold. */
+  'report.boldText': boolean;
   'report.includeEmptyRegions': boolean;
   /** Send order: the summary image first or last; regions follow the region order. */
   'report.summaryPosition': 'first' | 'last' | 'none';
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'report.hideZeroRows': true,
   'report.showLogo': true,
   'report.showSupervisor': true,
+  'report.boldText': false,
   'report.includeEmptyRegions': true,
   'report.summaryPosition': 'first',
   'report.emptyMessage': 'لا توجد حركة حتى الآن',

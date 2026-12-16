@@ -8,7 +8,7 @@ import { useMeta, useRegions, useSettingsForm } from '../lib/hooks';
 import { Button, Card, Field, Input, Loading, PageHeader, Select, Spinner, Switch, Tabs, Textarea } from '../components/ui';
 
 const KEYS = [
-  'report.templateId', 'report.font', 'report.showLogo', 'report.showSupervisor', 'report.hideZeroRows', 'report.includeEmptyRegions',
+  'report.templateId', 'report.font', 'report.showLogo', 'report.showSupervisor', 'report.boldText', 'report.hideZeroRows', 'report.includeEmptyRegions',
   'report.emptyMessage', 'report.summaryTitle', 'report.regionTitle', 'report.footerText', 'report.sendCaption', 'report.captionTemplate',
   'report.colors', 'report.labels',
 ] as const;
@@ -60,6 +60,7 @@ export function DesignerPage() {
             fontId: form.value('report.font'),
             showLogo: form.value('report.showLogo'),
             showSupervisor: form.value('report.showSupervisor'),
+            boldText: form.value('report.boldText'),
             emptyMessage: form.value('report.emptyMessage'),
             summaryTitle: form.value('report.summaryTitle'),
             regionTitle: form.value('report.regionTitle'),
@@ -170,6 +171,7 @@ export function DesignerPage() {
               <Card>
                 <div className="space-y-4">
                   <Switch checked={form.value('report.showLogo')} onChange={(v) => form.set('report.showLogo', v)} label={t('Show the Cardial logo', 'إظهار شعار كارديال')} />
+                  <Switch checked={form.value('report.boldText')} onChange={(v) => form.set('report.boldText', v)} label={t('Bold text', 'خط عريض')} description={t('All text in the images in bold — easier to read on phones.', 'كل نصوص الصور بخط عريض — أوضح على الجوال.')} data-testid="bold-text" />
                   <Switch checked={form.value('report.showSupervisor')} onChange={(v) => form.set('report.showSupervisor', v)} label={t('Show the supervisor column', 'إظهار عمود المشرف')} />
                   <Switch checked={form.value('report.hideZeroRows')} onChange={(v) => form.set('report.hideZeroRows', v)} label={t('Hide branches with no activity', 'إخفاء الفروع بدون حركة')} />
                   <Switch checked={form.value('report.includeEmptyRegions')} onChange={(v) => form.set('report.includeEmptyRegions', v)} label={t('Send regions with no activity', 'إرسال الأقاليم بدون حركة')} description={t('Shows the “no activity” message instead of skipping the image.', 'تظهر رسالة "لا توجد حركة" بدلاً من تخطي الصورة.')} />
