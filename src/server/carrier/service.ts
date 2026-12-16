@@ -87,13 +87,13 @@ export class CarrierService {
 
   /** Fill the delivery-side columns (attempts, returns…) of shipments stored before they existed. */
   private backfill(): void {
-    if (getState<number>(this.ctx.db, 'carrier.derivedVersion', 0) >= 1) return;
+    if (getState<number>(this.ctx.db, 'carrier.derivedVersion', 0) >= 2) return;
     const ids = this.shipments.historyIds();
     const events = this.shipments.eventsFor(ids);
     this.ctx.db.transaction(() => {
       for (const id of ids) this.shipments.setExtras(id, deriveExtras(events.get(id) ?? []));
     })();
-    setState(this.ctx.db, 'carrier.derivedVersion', 1);
+    setState(this.ctx.db, 'carrier.derivedVersion', 2);
   }
 
   get dir(): string {

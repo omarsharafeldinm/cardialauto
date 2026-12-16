@@ -267,6 +267,20 @@ const MIGRATIONS: string[] = [
   /* 4: screens each user may open (NULL = all) */ `
   ALTER TABLE users ADD COLUMN screens TEXT;
   `,
+  /* 5: warehouse, customer-return and store-collection facts */ `
+  ALTER TABLE shipments ADD COLUMN wh_assigned_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN splits INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN wh_holds INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN not_available_wh INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN transfer_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN rev_picked_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN rev_attempts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN rev_returned_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN rev_confirmed_at INTEGER;
+  ALTER TABLE shipments ADD COLUMN rev_canceled INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN click_collect INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE shipments ADD COLUMN ready_collect_at INTEGER;
+  `,
 ];
 
 export function openDatabase(file: string): DB {

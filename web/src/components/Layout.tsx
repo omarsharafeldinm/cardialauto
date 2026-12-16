@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Activity, Building2, CalendarClock, FileImage, FileSpreadsheet, Truck, Globe, KeyRound, LayoutDashboard, LogOut, Map, Menu, MessageCircle, Palette, Settings, ShieldCheck, Users, UserSquare2, X,
+  Activity, BarChart3, Building2, Gauge, Hourglass, MapPinned, Medal, PackageCheck, Search, Store, Timer, Undo2, UsersRound, Warehouse, CalendarClock, FileImage, FileSpreadsheet, Truck, Globe, KeyRound, LayoutDashboard, LogOut, Map, Menu, MessageCircle, Palette, Settings, ShieldCheck, Users, UserSquare2, X,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -29,6 +29,24 @@ const NAV: { en: string; ar: string; items: NavItem[] }[] = [
       { to: '/reports', screen: 'reports', icon: <FileImage />, en: 'Reports', ar: 'التقارير' },
       { to: '/designer', screen: 'designer', icon: <Palette />, en: 'Report designer', ar: 'تصميم التقرير' },
       { to: '/delivery-reports', screen: 'deliveryReports', icon: <FileSpreadsheet />, en: 'Delivery reports', ar: 'تقارير شركات الشحن' },
+    ],
+  },
+  {
+    en: 'Analytics',
+    ar: 'التحليلات',
+    items: [
+      { to: '/analytics', screen: 'analytics', icon: <Gauge />, en: 'Unified dashboard', ar: 'اللوحة الموحدة' },
+      { to: '/analytics/ratings', screen: 'ratings', icon: <Medal />, en: 'Company ratings', ar: 'تقييم شركات الشحن' },
+      { to: '/analytics/delivery', screen: 'delivery', icon: <Timer />, en: 'Delivery performance', ar: 'أداء التسليم' },
+      { to: '/analytics/pickups', screen: 'pickups', icon: <PackageCheck />, en: 'Pickups & collections', ar: 'الاستلام والتجميع' },
+      { to: '/analytics/warehouse', screen: 'warehouse', icon: <Warehouse />, en: 'Warehouse', ar: 'المستودع' },
+      { to: '/analytics/returns', screen: 'returns', icon: <Undo2 />, en: 'Failed deliveries & returns', ar: 'التسليم الفاشل والمرتجعات' },
+      { to: '/analytics/stuck', screen: 'stuck', icon: <Hourglass />, en: 'Stuck shipments', ar: 'الشحنات المتعطلة' },
+      { to: '/analytics/stores', screen: 'stores', icon: <Store />, en: 'Store scorecards', ar: 'بطاقات أداء الفروع' },
+      { to: '/analytics/supervisors', screen: 'supervisorsBoard', icon: <UsersRound />, en: 'Supervisors & regions', ar: 'المشرفون والأقاليم' },
+      { to: '/analytics/areas', screen: 'areas', icon: <MapPinned />, en: 'Best company per area', ar: 'أفضل شركة لكل منطقة' },
+      { to: '/analytics/demand', screen: 'demand', icon: <BarChart3 />, en: 'Demand & operations', ar: 'الطلب والعمليات' },
+      { to: '/analytics/shipments', screen: 'shipments', icon: <Search />, en: 'Shipment explorer', ar: 'مستكشف الشحنات' },
     ],
   },
   {
@@ -92,7 +110,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === '/'}
+                      end={item.to === '/' || item.to === '/analytics'}
                       onClick={onNavigate}
                       className={({ isActive }) =>
                         clsx(

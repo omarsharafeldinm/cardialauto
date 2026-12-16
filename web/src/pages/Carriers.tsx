@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CloudDownload, DatabaseZap, GitMerge, RefreshCw, Zap, Mail, Pencil, Plus, Timer, Trash2, Truck } from 'lucide-react';
+import { CloudDownload, DatabaseZap, Eye, EyeOff, GitMerge, RefreshCw, Zap, Mail, Pencil, Plus, Timer, Trash2, Truck } from 'lucide-react';
 import type { DeliveryCompany, ExtractCompanyCount } from '@shared/carrier';
 import type { TestResult } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useIsAdmin, useTest } from '../lib/hooks';
+import { MonthlyCompanies } from './analytics/Monthly';
 import { Badge, Button, EmptyState, Field, IconButton, Input, Loading, Modal, PageHeader, ResultBox, Select, Switch, Textarea, useConfirm } from '../components/ui';
 
 export interface CarrierStatus {
@@ -115,6 +116,17 @@ export function CarriersPage() {
   const { confirm, dialog } = useConfirm();
   const refresh = () => qc.invalidateQueries({ queryKey: ['carrier-companies'] });
 
+  async function toggleHidden(c: DeliveryCompany) {
+    try {
+      await api.put(`/carriers/companies/${c.id}`, { active: !c.active });
+      toast.success(c.active ? t(`${c.name} is hidden from every report`, `تم إخفاء ${c.name} من كل التقارير`) : t(`${c.name} is back in the reports`, `عادت ${c.name} إلى التقارير`));
+      refresh();
+      qc.invalidateQueries({ queryKey: ['analytics'] });
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
+
   async function remove(c: DeliveryCompany) {
     if (!(await confirm(t(`Delete "${c.name}"? Its shipments stay and it is created again when OTO sends it.`, `حذف "${c.name}"؟ تبقى شحناتها وتُنشأ من جديد عند ظهورها في OTO.`)))) return;
     try {
@@ -147,9 +159,10 @@ export function CarriersPage() {
                   <div className="truncate font-semibold text-slate-900">{c.name}</div>
                   <div className="truncate text-xs text-slate-500">{c.nameAr || '—'}</div>
                 </div>
-                {!c.active && <Badge>{t('Off', 'متوقفة')}</Badge>}
+                {!c.active && <Badge tone="amber">{t('Hidden from reports', 'مخفية من التقارير')}</Badge>}
                 {admin && (
                   <>
+                    <IconButton label={c.active ? t('Hide from all reports', 'إخفاء من كل التقارير') : t('Show in reports', 'إظهار في التقارير')} onClick={() => toggleHidden(c)} data-testid="toggle-hidden">{c.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</IconButton>
                     <IconButton label={t('Edit', 'تعديل')} onClick={() => setEditing(c)}><Pencil className="size-4" /></IconButton>
                     <IconButton label={t('Merge into…', 'دمج مع…')} onClick={() => setMerging(c)}><GitMerge className="size-4" /></IconButton>
                     <IconButton label={t('Delete', 'حذف')} onClick={() => remove(c)} className="hover:text-red-600"><Trash2 className="size-4" /></IconButton>
@@ -177,6 +190,7 @@ export function CarriersPage() {
           <EmptyState icon={<Truck />} title={t('No delivery companies yet', 'لا توجد شركات شحن بعد')} description={t('Extract the OTO data: each delivery company found in the orders is added here.', 'استخرج بيانات OTO: كل شركة شحن موجودة في الطلبات تُضاف هنا.')} />
         </div>
       )}
+      <div className="mt-6"><MonthlyCompanies /></div>
       {editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSaved={refresh} />}
       {merging && <MergeModal from={merging} companies={data ?? []} onClose={() => setMerging(null)} onSaved={refresh} />}
     </div>
@@ -241,7 +255,7 @@ function CompanyModal({ company, onClose, onSaved }: { company: Partial<Delivery
         </div>
         <div className="space-y-3">
           <Switch checked={form.sendEmail ?? true} onChange={(v) => setForm({ ...form, sendEmail: v })} label={t('E-mail the daily report to this company', 'إرسال التقرير اليومي لهذه الشركة')} />
-          <Switch checked={form.active ?? true} onChange={(v) => setForm({ ...form, active: v })} label={t('Active', 'نشطة')} description={t('Inactive companies are left out of every report.', 'الشركات غير النشطة لا تظهر في التقارير.')} />
+          <Switch checked={form.active ?? true} onChange={(v) => setForm({ ...form, active: v })} label={t('Show in reports', 'تظهر في التقارير')} description={t('Switch off to hide this company and its shipments from every report, dashboard and e-mail.', 'أوقفها لإخفاء الشركة وشحناتها من كل التقارير واللوحات والرسائل.')} />
         </div>
       </div>
     </Modal>

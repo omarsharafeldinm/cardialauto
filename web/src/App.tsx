@@ -22,6 +22,18 @@ import { ActivityPage } from './pages/Activity';
 import { AccountPage } from './pages/Account';
 import { CarriersPage } from './pages/Carriers';
 import { CarrierReportsPage } from './pages/CarrierReports';
+import { AnalyticsOverviewPage } from './pages/analytics/Overview';
+import { RatingsPage } from './pages/analytics/Ratings';
+import { DeliveryPage } from './pages/analytics/Delivery';
+import { PickupsPage } from './pages/analytics/Pickups';
+import { WarehousePage } from './pages/analytics/Warehouse';
+import { ReturnsPage } from './pages/analytics/Returns';
+import { StuckPage } from './pages/analytics/Stuck';
+import { StoresPage } from './pages/analytics/Stores';
+import { SupervisorsBoardPage } from './pages/analytics/Supervisors';
+import { AreasPage } from './pages/analytics/Areas';
+import { DemandPage } from './pages/analytics/Demand';
+import { ShipmentsPage } from './pages/analytics/Shipments';
 
 function AdminOnly({ children }: { children: ReactNode }) {
   return useMe().role === 'admin' ? <>{children}</> : <Navigate to="/" replace />;
@@ -86,6 +98,18 @@ function Shell() {
           <Route path="reports" element={<Screen id="reports"><ReportsPage /></Screen>} />
           <Route path="designer" element={<Screen id="designer"><DesignerPage /></Screen>} />
           <Route path="delivery-reports" element={<Screen id="deliveryReports"><CarrierReportsPage /></Screen>} />
+          <Route path="analytics" element={<Screen id="analytics"><AnalyticsOverviewPage /></Screen>} />
+          <Route path="analytics/ratings" element={<Screen id="ratings"><RatingsPage /></Screen>} />
+          <Route path="analytics/delivery" element={<Screen id="delivery"><DeliveryPage /></Screen>} />
+          <Route path="analytics/pickups" element={<Screen id="pickups"><PickupsPage /></Screen>} />
+          <Route path="analytics/warehouse" element={<Screen id="warehouse"><WarehousePage /></Screen>} />
+          <Route path="analytics/returns" element={<Screen id="returns"><ReturnsPage /></Screen>} />
+          <Route path="analytics/stuck" element={<Screen id="stuck"><StuckPage /></Screen>} />
+          <Route path="analytics/stores" element={<Screen id="stores"><StoresPage /></Screen>} />
+          <Route path="analytics/supervisors" element={<Screen id="supervisorsBoard"><SupervisorsBoardPage /></Screen>} />
+          <Route path="analytics/areas" element={<Screen id="areas"><AreasPage /></Screen>} />
+          <Route path="analytics/demand" element={<Screen id="demand"><DemandPage /></Screen>} />
+          <Route path="analytics/shipments" element={<Screen id="shipments"><ShipmentsPage /></Screen>} />
           <Route path="carriers" element={<Screen id="carriers"><CarriersPage /></Screen>} />
           <Route path="branches" element={<Screen id="branches"><BranchesPage /></Screen>} />
           <Route path="supervisors" element={<Screen id="supervisors"><SupervisorsPage /></Screen>} />

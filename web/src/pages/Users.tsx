@@ -165,7 +165,7 @@ function ScreenPicker({ value, onChange }: { value: string[] | null; onChange: (
                 <div className="mb-1.5 flex items-center gap-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                   {t(g.en, g.ar)}
                   <button type="button" className="text-[11px] font-medium normal-case text-navy-600 hover:underline" onClick={() => onChange(SCREENS.map((s) => s.id).filter((id) => set.has(id) || items.some((i) => i.id === id)))}>{t('all', 'الكل')}</button>
-                  <button type="button" className="text-[11px] font-medium normal-case text-navy-600 hover:underline" onClick={() => onChange(SCREENS.map((s) => s.id).filter((id) => set.has(id) && !items.some((i) => i.id === id)))}>{t('none', 'لا شيء')}</button>
+                  <button type="button" data-testid={`screen-group-none-${g.id}`} className="text-[11px] font-medium normal-case text-navy-600 hover:underline" onClick={() => onChange(SCREENS.map((s) => s.id).filter((id) => set.has(id) && !items.some((i) => i.id === id)))}>{t('none', 'لا شيء')}</button>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {items.map((sc) => (

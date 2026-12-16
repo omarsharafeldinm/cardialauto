@@ -88,3 +88,28 @@ A **full fetch runs automatically every day at 06:00 (Riyadh)**, so the data is 
 ### Screens per user
 
 Under **Users**, the administrator picks the screens each user can open. Hidden screens disappear from the menu, are skipped by the router, and their API calls are refused by the server. Administrators always see everything. "All screens" also grants screens that are added later.
+
+## Analytics (OTO delivery data)
+
+Twelve analytics screens, each a separate page under **Analytics** in the menu. Every screen has the same filters (period, delivery companies, region, supervisor, store code, city — kept in the URL so a filtered view can be shared) and an **Excel** export of everything on the screen. The administrator decides per user which of them appear (Users → screens).
+
+| Screen | What it shows |
+|---|---|
+| Unified dashboard | Key figures, what needs attention, shipments per day, where the shipments are, every company's rating, best and weakest stores |
+| Company ratings | 0–100 score, A–E grade and stars per delivery company, the score of each component, an 8-week trend and the full method. Admins edit the weights and targets here |
+| Delivery performance | Pickup and delivery medians, P90, last mile, on-time %, delivery-time bands, median per day |
+| Pickups & collections | Driver pickups from stores and from the warehouse, return pickups from customers, customer collection at the store |
+| Warehouse | Warehouse orders (any pickup location that is not a store), orders moved from stores to the warehouse, preparation time, splits, holds, not-available, inter-depot transfers |
+| Failed deliveries & returns | Failure reasons, first-attempt rate, return to origin, customer returns, worst stores and cities, open shipments with repeated failures |
+| Stuck shipments | Open shipments without an update for longer than the stuck limit (right now, whatever the period) |
+| Store scorecards | Store score: preparation 35%, stock availability 25%, hand-over to the driver 30%, backlog 10% |
+| Supervisors & regions | Store scores rolled up per supervisor and per region |
+| Best company per area | The recommended company in each city and region (on-time 50%, success 30%, first attempt 20%; at least 10 shipments) |
+| Demand & operations | Orders per day, weekday × hour heatmap, top cities, stores, services and companies |
+| Shipment explorer | Search and filter every shipment, open its full status history; shipments per company per month |
+
+**How a company is rated.** Eight components, each 0–100: pickup on time (20), pickup speed (10), delivery on time (20), delivery speed (10), first-attempt delivery (15), delivery success (10), low returns (10) and no stuck shipments (5). Speed scores 100 at half the target or faster and 0 at twice the target. A component without data is left out and the other weights are rescaled. Grades: A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, E below. Companies with fewer than 20 shipments in the period are shown but not ranked.
+
+**Shipments per company per month** is on the Delivery companies screen and in the Shipment explorer: pick the last month and how many months to show (up to 24), and count all, delivered or cancelled shipments. Months before the first stored fetch show 0 — the table says which dates the stored data covers.
+
+**Hiding a company.** On Delivery companies, the eye button (or "Show in reports" in the company form) hides a company and all its shipments from every report: the analytics screens, the daily delivery reports and their e-mails. Switch it back on at any time; nothing is deleted.

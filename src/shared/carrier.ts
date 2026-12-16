@@ -69,6 +69,21 @@ export interface ShipmentRecord {
   notAvailable?: number;
   /** Times the delivery company put the shipment on hold. */
   holds?: number;
+  /** Warehouse side: first assignment to a warehouse, split orders, warehouse holds, not-available-in-warehouse, inter-depot transfer. */
+  whAssignedAt?: number | null;
+  splits?: number;
+  whHolds?: number;
+  notAvailableWh?: number;
+  transferAt?: number | null;
+  /** Customer return (reverse) journey. */
+  revPickedAt?: number | null;
+  revAttempts?: number;
+  revReturnedAt?: number | null;
+  revConfirmedAt?: number | null;
+  revCanceled?: boolean;
+  /** Customer collects the order at the store (click & collect). */
+  clickCollect?: boolean;
+  readyCollectAt?: number | null;
 }
 
 /** Failed-delivery reasons, classified from the free text OTO / the delivery company send. */

@@ -1,5 +1,6 @@
 import { chunk } from '../lib/util.js';
 import type { DB } from '../db/database.js';
+import type { Extras } from './extract.js';
 import { carrierAlias, carrierDisplayName, normalizeDesign, type Audience, type CarrierDesign, type CarrierProfile, type DeliveryCompany, type ShipmentRecord } from '../../shared/carrier.js';
 import { HttpError } from '../services/users.js';
 import { EMAIL, splitEmails } from '../services/settings.js';
@@ -19,7 +20,8 @@ interface CompanyRow {
   created_at: string;
 }
 
-const PALETTE = ['#1D213B', '#B99755', '#0F766E', '#7C3AED', '#C2410C', '#0369A1', '#BE123C', '#4D7C0F'];
+// Same validated, colour-blind-safe order as the analytics charts.
+const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
 const json = <T>(s: string, fallback: T): T => {
   try {
@@ -166,6 +168,18 @@ export class CompanyRepo {
 }
 
 interface ShipmentRow {
+  wh_assigned_at: number | null;
+  splits: number;
+  wh_holds: number;
+  not_available_wh: number;
+  transfer_at: number | null;
+  rev_picked_at: number | null;
+  rev_attempts: number;
+  rev_returned_at: number | null;
+  rev_confirmed_at: number | null;
+  rev_canceled: number;
+  click_collect: number;
+  ready_collect_at: number | null;
   modified_at: number | null;
   delivery_attempts: number;
   fail_reason: string;
@@ -249,7 +263,24 @@ export class ShipmentRepo {
       reverseAt: r.reverse_at,
       notAvailable: r.not_available,
       holds: r.holds,
+      whAssignedAt: r.wh_assigned_at,
+      splits: r.splits,
+      whHolds: r.wh_holds,
+      notAvailableWh: r.not_available_wh,
+      transferAt: r.transfer_at,
+      revPickedAt: r.rev_picked_at,
+      revAttempts: r.rev_attempts,
+      revReturnedAt: r.rev_returned_at,
+      revConfirmedAt: r.rev_confirmed_at,
+      revCanceled: !!r.rev_canceled,
+      clickCollect: !!r.click_collect,
+      readyCollectAt: r.ready_collect_at,
     };
+  }
+
+  one(orderId: string): ShipmentRecord | null {
+    const r = this.db.prepare('SELECT * FROM shipments WHERE order_id = ?').get(orderId) as ShipmentRow | undefined;
+    return r ? this.map(r) : null;
   }
 
   /** What the extraction needs to decide whether an order's history must be fetched again. */
@@ -280,10 +311,14 @@ export class ShipmentRepo {
     return out;
   }
 
-  setExtras(orderId: string, e: { deliveryAttempts: number; failReason: string; failText: string; rtoAt: number | null; returnedAt: number | null; reverseAt: number | null; notAvailable: number; holds: number }): void {
+  setExtras(orderId: string, e: Extras): void {
     this.db
-      .prepare('UPDATE shipments SET delivery_attempts = ?, fail_reason = ?, fail_text = ?, rto_at = ?, returned_at = ?, reverse_at = ?, not_available = ?, holds = ? WHERE order_id = ?')
-      .run(e.deliveryAttempts, e.failReason, e.failText, e.rtoAt, e.returnedAt, e.reverseAt, e.notAvailable, e.holds, orderId);
+      .prepare(
+        `UPDATE shipments SET delivery_attempts = ?, fail_reason = ?, fail_text = ?, rto_at = ?, returned_at = ?, reverse_at = ?, not_available = ?, holds = ?,
+         wh_assigned_at = ?, splits = ?, wh_holds = ?, not_available_wh = ?, transfer_at = ?, rev_picked_at = ?, rev_attempts = ?, rev_returned_at = ?, rev_confirmed_at = ?, rev_canceled = ?, click_collect = ?, ready_collect_at = ? WHERE order_id = ?`,
+      )
+      .run(e.deliveryAttempts, e.failReason, e.failText, e.rtoAt, e.returnedAt, e.reverseAt, e.notAvailable, e.holds,
+        e.whAssignedAt, e.splits, e.whHolds, e.notAvailableWh, e.transferAt, e.revPickedAt, e.revAttempts, e.revReturnedAt, e.revConfirmedAt, e.revCanceled ? 1 : 0, e.clickCollect ? 1 : 0, e.readyCollectAt, orderId);
   }
 
   historyIds(): string[] {
@@ -313,6 +348,7 @@ export class ShipmentRepo {
       s.canceledAt, s.pickupAttempts, s.amount, s.paymentMethod, s.city, s.packages, hasHistory ? 1 : 0, Date.now(),
       s.modifiedAt ?? null, s.deliveryAttempts ?? 0, s.failReason ?? '', s.failText ?? '', s.rtoAt ?? null, s.returnedAt ?? null, s.reverseAt ?? null,
       s.notAvailable ?? 0, s.holds ?? 0,
+      s.whAssignedAt ?? null, s.splits ?? 0, s.whHolds ?? 0, s.notAvailableWh ?? 0, s.transferAt ?? null, s.revPickedAt ?? null, s.revAttempts ?? 0, s.revReturnedAt ?? null, s.revConfirmedAt ?? null, s.revCanceled ? 1 : 0, s.clickCollect ? 1 : 0, s.readyCollectAt ?? null,
     ];
     const extra = (col: string) => (hasHistory ? `excluded.${col}` : `shipments.${col}`);
     const keep = (col: string) => (hasHistory ? `excluded.${col}` : `CASE WHEN shipments.has_history = 1 THEN COALESCE(shipments.${col}, excluded.${col}) ELSE excluded.${col} END`);
@@ -321,7 +357,8 @@ export class ShipmentRepo {
         `INSERT INTO shipments (order_id, oto_id, carrier, carrier_alias, dc_code, service_type, shipment_number, tracking_url, status, status_at,
            branch_code, branch_name, order_at, assigned_at, shipment_at, picked_at, picked_inferred, out_for_delivery_at, delivered_at,
            canceled_at, pickup_attempts, amount, payment_method, city, packages, has_history, updated_at,
-           modified_at, delivery_attempts, fail_reason, fail_text, rto_at, returned_at, reverse_at, not_available, holds)
+           modified_at, delivery_attempts, fail_reason, fail_text, rto_at, returned_at, reverse_at, not_available, holds,
+           wh_assigned_at, splits, wh_holds, not_available_wh, transfer_at, rev_picked_at, rev_attempts, rev_returned_at, rev_confirmed_at, rev_canceled, click_collect, ready_collect_at)
          VALUES (${params.map(() => '?').join(',')})
          ON CONFLICT(order_id) DO UPDATE SET
            oto_id = excluded.oto_id, carrier = excluded.carrier, carrier_alias = excluded.carrier_alias,
@@ -338,7 +375,8 @@ export class ShipmentRepo {
            has_history = MAX(shipments.has_history, excluded.has_history), updated_at = excluded.updated_at,
            modified_at = ${extra('modified_at')}, delivery_attempts = ${extra('delivery_attempts')}, fail_reason = ${extra('fail_reason')},
            fail_text = ${extra('fail_text')}, rto_at = ${extra('rto_at')}, returned_at = ${extra('returned_at')}, reverse_at = ${extra('reverse_at')},
-           not_available = ${extra('not_available')}, holds = ${extra('holds')}`,
+           not_available = ${extra('not_available')}, holds = ${extra('holds')},
+           wh_assigned_at = ${extra('wh_assigned_at')}, splits = ${extra('splits')}, wh_holds = ${extra('wh_holds')}, not_available_wh = ${extra('not_available_wh')}, transfer_at = ${extra('transfer_at')}, rev_picked_at = ${extra('rev_picked_at')}, rev_attempts = ${extra('rev_attempts')}, rev_returned_at = ${extra('rev_returned_at')}, rev_confirmed_at = ${extra('rev_confirmed_at')}, rev_canceled = ${extra('rev_canceled')}, click_collect = ${extra('click_collect')}, ready_collect_at = ${extra('ready_collect_at')}`,
       )
       .run(...params);
   }

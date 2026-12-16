@@ -1,3 +1,4 @@
+import { DEFAULT_RATING_WEIGHTS, type RatingWeights } from './analytics.js';
 import { DEFAULT_EXTERNAL_DESIGN, DEFAULT_INTERNAL_DESIGN, type CarrierDesign } from './carrier.js';
 
 /**
@@ -89,6 +90,13 @@ export interface AppSettings {
   'report.colors': Partial<ReportColors>;
   'report.labels': ReportLabels;
   'report.retentionDays': number;
+
+  /** Analytics targets and the delivery-company rating weights. */
+  'analytics.deliveryTargetHours': number;
+  'analytics.stuckHours': number;
+  'analytics.prepTargetHours': number;
+  'analytics.minVolume': number;
+  'analytics.ratingWeights': RatingWeights;
 
   'alerts.enabled': boolean;
   'alerts.adminJid': string;
@@ -207,6 +215,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
     total: 'الإجمالي',
   },
   'report.retentionDays': 30,
+
+  'analytics.deliveryTargetHours': 72,
+  'analytics.stuckHours': 48,
+  'analytics.prepTargetHours': 4,
+  'analytics.minVolume': 20,
+  'analytics.ratingWeights': DEFAULT_RATING_WEIGHTS,
 
   'alerts.enabled': true,
   'alerts.adminJid': '',

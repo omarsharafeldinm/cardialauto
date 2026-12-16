@@ -132,6 +132,16 @@ function validateSetting(key: SettingKey, value: unknown): unknown {
   }
   if (typeof def === 'object') {
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail('expected an object');
+    if (key === 'analytics.ratingWeights') {
+      const out: Record<string, number> = {};
+      for (const k of Object.keys(def as object)) {
+        const n = Number((value as Record<string, unknown>)[k] ?? (def as Record<string, number>)[k]);
+        if (!Number.isFinite(n) || n < 0 || n > 100) fail(`weight "${k}" must be 0-100`);
+        out[k] = n;
+      }
+      if (!Object.values(out).some((n) => n > 0)) fail('at least one weight must be above 0');
+      return out;
+    }
     if (key === 'carrier.externalDesign' || key === 'carrier.internalDesign') return normalizeDesign(value as never, key === 'carrier.internalDesign' ? 'internal' : 'external');
     return value;
   }

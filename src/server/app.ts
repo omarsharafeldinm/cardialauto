@@ -18,6 +18,8 @@ import { reportRoutes } from './routes/reports.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { webhookRoutes } from './routes/webhook.js';
 import { carrierRoutes } from './routes/carriers.js';
+import { analyticsRoutes } from './routes/analytics.js';
+import { AnalyticsService } from './analytics/service.js';
 import { CarrierService } from './carrier/service.js';
 import type { User } from '../shared/types.js';
 
@@ -34,6 +36,7 @@ export interface Services {
   reports: ReportService;
   scheduler: Scheduler;
   carriers: CarrierService;
+  analytics: AnalyticsService;
 }
 
 export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promise<{ app: FastifyInstance; services: Services }> {
@@ -41,7 +44,8 @@ export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promi
   const reports = new ReportService(ctx);
   const carriers = new CarrierService(ctx);
   const scheduler = new Scheduler(ctx, reports, carriers);
-  const services: Services = { ctx, reports, scheduler, carriers };
+  const analytics = new AnalyticsService(ctx, carriers);
+  const services: Services = { ctx, reports, scheduler, carriers, analytics };
 
   const app = Fastify({
     logger: opts.logger ? { level: env.logLevel } : false,
@@ -74,6 +78,7 @@ export async function buildApp(env: Env, opts: { logger?: boolean } = {}): Promi
       await reportRoutes(api, services);
       await dashboardRoutes(api, services);
       await carrierRoutes(api, services);
+      await analyticsRoutes(api, services);
     },
     { prefix: '/api' },
   );

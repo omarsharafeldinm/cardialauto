@@ -48,6 +48,18 @@ export interface Extras {
   reverseAt: number | null;
   notAvailable: number;
   holds: number;
+  whAssignedAt: number | null;
+  splits: number;
+  whHolds: number;
+  notAvailableWh: number;
+  transferAt: number | null;
+  revPickedAt: number | null;
+  revAttempts: number;
+  revReturnedAt: number | null;
+  revConfirmedAt: number | null;
+  revCanceled: boolean;
+  clickCollect: boolean;
+  readyCollectAt: number | null;
 }
 
 const RTO = new Set(['returnProcessing', 'returned']);
@@ -56,6 +68,7 @@ const REVERSE = /^(newReturn|returnShipmentProcessing|reverse)/;
 /** Delivery-side facts from a status history (sorted by time). Pure; also used to backfill stored rows. */
 export function deriveExtras(history: { at: number; status: string; description?: string }[]): Extras {
   const fails = history.filter((h) => h.status === 'undeliveredAttempt');
+  const first = (st: string) => history.find((h) => h.status === st)?.at ?? null;
   const last = fails.at(-1);
   return {
     deliveryAttempts: fails.length,
@@ -66,6 +79,18 @@ export function deriveExtras(history: { at: number; status: string; description?
     reverseAt: history.find((h) => REVERSE.test(h.status))?.at ?? null,
     notAvailable: history.filter((h) => h.status === 'notAvailableBR').length,
     holds: history.filter((h) => h.status === 'shipmentOnHold').length,
+    whAssignedAt: first('assignedToWarehouse'),
+    splits: history.filter((h) => /\bsplit\b/i.test(h.description ?? '') && h.status !== 'assignedToWarehouse').length,
+    whHolds: history.filter((h) => h.status === 'shipmentOnHoldWarehouse').length,
+    notAvailableWh: history.filter((h) => h.status === 'notAvailableWH').length,
+    transferAt: first('interDepotTransfer'),
+    revPickedAt: first('reversePickedUp'),
+    revAttempts: history.filter((h) => h.status === 'reversePickupAttempted').length,
+    revReturnedAt: first('reverseReturned'),
+    revConfirmedAt: history.find((h) => h.status === 'reverseConfirmReturn' || h.status === 'confirmedReturn')?.at ?? null,
+    revCanceled: history.some((h) => h.status === 'canceledReturn' || h.status === 'reverseShipmentCanceled'),
+    clickCollect: history.some((h) => h.status === 'pickupFromStore' || h.status === 'readyForCollection'),
+    readyCollectAt: first('readyForCollection'),
   };
 }
 

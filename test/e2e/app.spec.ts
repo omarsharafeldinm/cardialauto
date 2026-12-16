@@ -241,6 +241,70 @@ test('delivery report builder: preview, columns, download, send, save layout, hi
   await shot(page, '15-delivery-settings');
 });
 
+test('analytics: every screen opens with data, filters and Excel export', async () => {
+  const screens = [
+    ['/analytics', 'analytics', 'overview'], ['/analytics/ratings', 'ratings', 'ratings'], ['/analytics/delivery', 'delivery', 'delivery'],
+    ['/analytics/pickups', 'pickups', 'pickups'], ['/analytics/warehouse', 'warehouse', 'warehouse'], ['/analytics/returns', 'returns', 'returns'],
+    ['/analytics/stuck', 'stuck', 'stuck'], ['/analytics/stores', 'stores', 'stores'], ['/analytics/supervisors', 'supervisorsBoard', 'supervisors'],
+    ['/analytics/areas', 'areas', 'areas'], ['/analytics/demand', 'demand', 'demand'], ['/analytics/shipments', 'shipments', 'shipments'],
+  ];
+  for (const [url, id, api] of screens) {
+    await page.goto(url);
+    await expect(page.getByTestId(`screen-${id}`)).toBeVisible();
+    await expect(page.getByTestId('filter-bar')).toBeVisible();
+    await expect(page.getByText('Cannot load the analysis')).toHaveCount(0);
+    const x = await page.request.get(`/api/analytics/${api}/export.xlsx?lang=en`);
+    expect(x.status(), api).toBe(200);
+    expect(x.headers()['content-type']).toContain('spreadsheetml');
+  }
+  // unified dashboard: companies from the extracted OTO data, company filter in the URL
+  await page.goto('/analytics');
+  await expect(page.getByTestId('overview-companies')).toContainText('Sahab');
+  await page.getByTestId('company-filter').getByRole('button', { name: 'Sahab' }).click();
+  await expect(page).toHaveURL(/companyIds=/);
+  await expect(page.getByTestId('overview-companies')).not.toContainText('Naqel');
+  await shot(page, '15-analytics-overview');
+  // ratings: methodology and the admin weight editor
+  await page.goto('/analytics/ratings');
+  await expect(page.getByTestId('methodology')).toContainText('Pickup on time');
+  await page.getByTestId('edit-weights').click();
+  await page.getByTestId('weight-stuck').fill('10');
+  await page.getByTestId('save-weights').click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByTestId('methodology')).toContainText('10');
+  // shipment explorer: search and open the status history
+  await page.goto('/analytics/shipments');
+  await expect(page.getByTestId('monthly-table')).toContainText('Sahab');
+  await page.getByTestId('shipments-table').locator('tbody tr').first().click();
+  await expect(page.getByTestId('shipment-detail')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByTestId('shipment-detail')).toHaveCount(0);
+  await page.getByTestId('shipment-flag').selectOption('warehouse');
+  await expect(page).toHaveURL(/flag=warehouse/);
+});
+
+test('delivery companies: shipments per month and hiding a company from all reports', async () => {
+  await page.goto('/carriers');
+  const monthly = page.getByTestId('monthly-companies');
+  await expect(monthly.getByTestId('monthly-table')).toContainText('Sahab');
+  await monthly.getByTestId('monthly-count').selectOption('12');
+  await expect(monthly.locator('thead th')).toHaveCount(14); // company + 12 months + total
+  await monthly.getByTestId('monthly-measure').selectOption('delivered');
+  const xlsx = await page.request.get('/api/analytics/monthly/export.xlsx?months=3&lang=en');
+  expect(xlsx.status()).toBe(200);
+
+  const sahab = page.getByTestId('company-card').filter({ hasText: 'Sahab' });
+  await sahab.getByTestId('toggle-hidden').click();
+  await expect(sahab).toContainText('Hidden from reports');
+  const hidden = await (await page.request.get('/api/analytics/overview')).json();
+  expect(hidden.companies.map((c: { name: string }) => c.name)).not.toContain('Sahab');
+  expect(hidden.rows.map((r: { company: { name: string } }) => r.company.name)).not.toContain('Sahab');
+  await expect(monthly.getByTestId('monthly-table')).not.toContainText('Sahab');
+  await sahab.getByTestId('toggle-hidden').click();
+  await expect(sahab).not.toContainText('Hidden from reports');
+  await expect(monthly.getByTestId('monthly-table')).toContainText('Sahab');
+});
+
 test('admin creates a user; the user cannot open admin pages', async ({ browser }) => {
   await page.goto('/users');
   await page.getByTestId('add-user').click();
@@ -272,8 +336,11 @@ test('admin chooses the screens a user can open', async ({ browser }) => {
   await page.locator('input[name="password"]').fill('Carrier-pass-1');
   await page.getByTestId('screen-picker').getByRole('switch').click();
   for (const id of ['dashboard', 'designer', 'branches', 'supervisors', 'regions', 'recipients', 'activity', 'reports']) await page.getByTestId(`screen-${id}`).uncheck();
+  await page.getByTestId('screen-group-none-analytics').click();
+  await page.getByTestId('screen-ratings').check();
+  await page.getByTestId('screen-stuck').check();
   await page.getByTestId('save-user').click();
-  await expect(page.getByTestId('user-row').filter({ hasText: 'carrierops' }).getByTestId('user-screens')).toContainText('2 /');
+  await expect(page.getByTestId('user-row').filter({ hasText: 'carrierops' }).getByTestId('user-screens')).toContainText('4 /');
 
   const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:8091' });
   const p2 = await ctx.newPage();
@@ -282,8 +349,17 @@ test('admin chooses the screens a user can open', async ({ browser }) => {
   await p2.locator('#username').fill('carrierops');
   await p2.locator('#password').fill('Carrier-pass-1');
   await p2.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p2).toHaveURL(/\/delivery-reports/);
+  await expect(p2).toHaveURL(/\/analytics\/ratings/);
+  await expect(p2.getByTestId('screen-ratings')).toBeVisible();
+  await expect(p2.getByRole('link', { name: 'Stuck shipments' })).toBeVisible();
+  await expect(p2.getByRole('link', { name: 'Unified dashboard' })).toHaveCount(0);
   await expect(p2.getByRole('link', { name: 'Delivery companies' })).toBeVisible();
+  expect((await p2.request.get('/api/analytics/overview')).status()).toBe(403);
+  expect((await p2.request.get('/api/analytics/delivery/export.xlsx')).status()).toBe(403);
+  expect((await p2.request.get('/api/analytics/ratings')).status()).toBe(200);
+  expect((await p2.request.get('/api/analytics/monthly')).status()).toBe(200); // through "Delivery companies"
+  await p2.goto('/analytics/stores');
+  await expect(p2).toHaveURL(/\/analytics\/ratings/);
   await expect(p2.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
   await expect(p2.getByRole('link', { name: 'Branches' })).toHaveCount(0);
   expect((await p2.request.get('/api/dashboard')).status()).toBe(403);
@@ -291,7 +367,7 @@ test('admin chooses the screens a user can open', async ({ browser }) => {
   expect((await p2.request.post('/api/branches', { data: { code: '9999', name: 'x' } })).status()).toBe(403);
   expect((await p2.request.get('/api/carriers/status')).status()).toBe(200);
   await p2.goto('/branches');
-  await expect(p2).toHaveURL(/\/delivery-reports/);
+  await expect(p2).toHaveURL(/\/analytics\/ratings/);
   await ctx.close();
 });
 
